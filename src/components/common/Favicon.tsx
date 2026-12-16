@@ -15,7 +15,10 @@ export function Favicon({ domain, ...props }) {
 
   const url = config?.faviconUrl || FAVICON_URL;
   const hostName = domain ? getHostName(domain) : null;
-  const domainName = GROUPED_DOMAINS[hostName]?.domain || hostName;
+  const matchedGroup = hostName
+    ? GROUPED_DOMAINS.find(({ domain: d, name }) => d === hostName || name === hostName)
+    : null;
+  const domainName = matchedGroup?.domain || hostName;
   const src = hostName ? url.replace(/\{\{\s*domain\s*}}/, domainName) : null;
 
   return hostName ? <img src={src} width={16} height={16} alt="" {...props} /> : null;

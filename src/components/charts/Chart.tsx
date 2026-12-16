@@ -30,6 +30,7 @@ export interface ChartProps extends BoxProps {
   annotations?: ChartAnnotation[];
   onAnnotationClick?: (annotations: ChartAnnotation[]) => void;
   onAnnotationMoreClick?: (annotations: ChartAnnotation[]) => void;
+  plugins?: any[];
 }
 
 function isSameMarkers(a: AnnotationMarker[], b: AnnotationMarker[]) {
@@ -58,6 +59,7 @@ export function Chart({
   annotations,
   onAnnotationClick,
   onAnnotationMoreClick,
+  plugins,
   ...props
 }: ChartProps) {
   const canvas = useRef(null);
@@ -175,7 +177,7 @@ export function Chart({
         type,
         data: chartData,
         options,
-        plugins: [annotationPlugin],
+        plugins: [annotationPlugin, ...(plugins || [])],
       });
 
       setLegendItems(chart.current.legend.legendItems);

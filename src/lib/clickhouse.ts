@@ -2,6 +2,7 @@ import { type ClickHouseClient, createClient } from '@clickhouse/client';
 import { formatInTimeZone } from 'date-fns-tz';
 import debug from 'debug';
 import { CLICKHOUSE } from '@/lib/db';
+import { getExcludeBotsClickHouseClause } from './bots';
 import { DATA_TYPE, DEFAULT_PAGE_SIZE, FILTER_COLUMNS, OPERATORS } from './constants';
 import { filtersObjectToArray } from './params';
 import type { Operator, PropertyFilter, QueryFilters, QueryOptions } from './types';
@@ -282,11 +283,15 @@ function parseFilters(rawFilters: Record<string, any>, options?: QueryOptions) {
       filters.timezone,
     );
 
+  const excludeBotsQuery =
+    filters.excludeBots === true ? getExcludeBotsClickHouseClause('website_event') : '';
+
   return {
     filterQuery: [
       getFilterQuery(filters, options),
       eventPropertyFilterQuery,
       sessionPropertyFilterQuery,
+      excludeBotsQuery,
     ]
       .filter(Boolean)
       .join('\n'),

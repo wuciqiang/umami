@@ -119,5 +119,13 @@ describe('useFilterParameters', () => {
     expect(params.match).toBeUndefined();
     // search is always passed through
     expect(params.search).toBe('s');
+    expect(params.excludeBots).toBeUndefined();
+  });
+
+  test('enables excludeBots by default when filtering is allowed and respects excludeBots=false', () => {
+    expect(setup().excludeBots).toBe('true');
+
+    nav.query = { excludeBots: 'false' };
+    expect(setup().excludeBots).toBeUndefined();
   });
 });

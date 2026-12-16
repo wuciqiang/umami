@@ -9,6 +9,7 @@ import {
   useMessages,
   useRegionNames,
 } from '@/components/hooks';
+import { DIRECT_SOURCE } from '@/lib/bots';
 import { GROUPED_DOMAINS } from '@/lib/constants';
 import { decodePunycodeDomain } from '@/lib/format';
 
@@ -49,6 +50,9 @@ export function MetricLabel({ type, data }: MetricLabelProps) {
 
     case 'referrer':
       return <ReferrerMetricLabel data={data} />;
+
+    case 'source':
+      return <SourceMetricLabel data={data} />;
 
     case 'domain':
       return <DomainMetricLabel data={data} />;
@@ -187,6 +191,52 @@ function ReferrerMetricLabel({ data }: Pick<MetricLabelProps, 'data'>) {
       value={label}
       externalUrl={`https://${label}`}
       label={!label ? t(labels.none) : decodePunycodeDomain(label)}
+      icon={<Favicon domain={label} />}
+    />
+  );
+}
+
+function SourceMetricLabel({ data }: Pick<MetricLabelProps, 'data'>) {
+  const { t, labels } = useMessages();
+  const { label } = data;
+
+  if (!label || label === DIRECT_SOURCE) {
+    return (
+      <FilterLink
+        type="source"
+        value={DIRECT_SOURCE}
+        label={t(labels.directNone)}
+        icon={
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 16 16"
+            fill="none"
+            aria-hidden="true"
+            style={{ flexShrink: 0, opacity: 0.65 }}
+          >
+            <circle cx="8" cy="8" r="6.25" stroke="currentColor" strokeWidth="1.3" />
+            <path
+              d="M5.5 8h5m0 0L8.5 6m2 2-2 2"
+              stroke="currentColor"
+              strokeWidth="1.3"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        }
+      />
+    );
+  }
+
+  const grouped = GROUPED_DOMAINS.find(({ domain }) => domain === label);
+
+  return (
+    <FilterLink
+      type="source"
+      value={label}
+      externalUrl={`https://${label}`}
+      label={grouped ? grouped.name : decodePunycodeDomain(label)}
       icon={<Favicon domain={label} />}
     />
   );

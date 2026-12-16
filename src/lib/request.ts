@@ -172,6 +172,10 @@ export async function getQueryFilters(
     if (params.excludeBounce) {
       Object.assign(filters, { excludeBounce: true });
     }
+
+    if (params.excludeBots === 'true') {
+      Object.assign(filters, { excludeBots: true });
+    }
   }
 
   return {

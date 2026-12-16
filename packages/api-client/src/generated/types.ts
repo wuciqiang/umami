@@ -12845,6 +12845,7 @@ export interface operations {
         event?: string;
         /** @description Event type: 1 for a pageview or 2 for a custom event. */
         eventType?: number;
+        excludeBots?: string;
         /** @description Set a non-empty value to exclude visits with only one pageview. */
         excludeBounce?: string;
         /** @description Hostname on which the activity occurred. */
@@ -12866,6 +12867,7 @@ export interface operations {
         region?: string;
         /** @description ID of a saved segment used to filter results. */
         segment?: string;
+        source?: string;
         /** @description Start of the date range as a Unix timestamp in milliseconds. */
         startAt: number;
         step: string;
@@ -13030,6 +13032,7 @@ export interface operations {
         event?: string;
         /** @description Event type: 1 for a pageview or 2 for a custom event. */
         eventType?: number;
+        excludeBots?: string;
         /** @description Set a non-empty value to exclude visits with only one pageview. */
         excludeBounce?: string;
         fields: string;
@@ -13051,6 +13054,7 @@ export interface operations {
         region?: string;
         /** @description ID of a saved segment used to filter results. */
         segment?: string;
+        source?: string;
         /** @description Start of the date range as a Unix timestamp in milliseconds. */
         startAt: number;
         /** @description Tag attached to the tracked activity. */
@@ -14856,6 +14860,7 @@ export interface operations {
         event?: string;
         /** @description Event type: 1 for a pageview or 2 for a custom event. */
         eventType?: number;
+        excludeBots?: string;
         /** @description Set a non-empty value to exclude visits with only one pageview. */
         excludeBounce?: string;
         /** @description Hostname on which the activity occurred. */
@@ -14884,6 +14889,7 @@ export interface operations {
         search?: string;
         /** @description ID of a saved segment used to filter results. */
         segment?: string;
+        source?: string;
         /** @description Start of the date range as a Unix timestamp in milliseconds. */
         startAt?: number;
         /** @description Start of the date range as an ISO 8601 date or date-time. */
@@ -15869,6 +15875,7 @@ export interface operations {
         event?: string;
         /** @description Event type: 1 for a pageview or 2 for a custom event. */
         eventType?: number;
+        excludeBots?: string;
         /** @description Set a non-empty value to exclude visits with only one pageview. */
         excludeBounce?: string;
         /** @description Hostname on which the activity occurred. */
@@ -15889,6 +15896,7 @@ export interface operations {
         region?: string;
         /** @description ID of a saved segment used to filter results. */
         segment?: string;
+        source?: string;
         /** @description Start of the date range as a Unix timestamp in milliseconds. */
         startAt: number;
         /** @description Tag attached to the tracked activity. */
@@ -16021,6 +16029,7 @@ export interface operations {
         event?: string;
         /** @description Event type: 1 for a pageview or 2 for a custom event. */
         eventType?: number;
+        excludeBots?: string;
         /** @description Set a non-empty value to exclude visits with only one pageview. */
         excludeBounce?: string;
         /** @description Hostname on which the activity occurred. */
@@ -16041,6 +16050,7 @@ export interface operations {
         region?: string;
         /** @description ID of a saved segment used to filter results. */
         segment?: string;
+        source?: string;
         /** @description Start of the date range as a Unix timestamp in milliseconds. */
         startAt: number;
         steps: string;
@@ -16683,6 +16693,7 @@ export interface operations {
         event?: string;
         /** @description Event type: 1 for a pageview or 2 for a custom event. */
         eventType?: number;
+        excludeBots?: string;
         /** @description Set a non-empty value to exclude visits with only one pageview. */
         excludeBounce?: string;
         /** @description Hostname on which the activity occurred. */
@@ -16703,6 +16714,7 @@ export interface operations {
         region?: string;
         /** @description ID of a saved segment used to filter results. */
         segment?: string;
+        source?: string;
         /** @description Start of the date range as a Unix timestamp in milliseconds. */
         startAt: number;
         /** @description Tag attached to the tracked activity. */
@@ -16823,6 +16835,7 @@ export interface operations {
         event?: string;
         /** @description Event type: 1 for a pageview or 2 for a custom event. */
         eventType?: number;
+        excludeBots?: string;
         /** @description Set a non-empty value to exclude visits with only one pageview. */
         excludeBounce?: string;
         /** @description Hostname on which the activity occurred. */
@@ -16843,6 +16856,7 @@ export interface operations {
         region?: string;
         /** @description ID of a saved segment used to filter results. */
         segment?: string;
+        source?: string;
         /** @description Start of the date range as a Unix timestamp in milliseconds. */
         startAt: number;
         /** @description Tag attached to the tracked activity. */
@@ -16965,6 +16979,7 @@ export interface operations {
         event?: string;
         /** @description Event type: 1 for a pageview or 2 for a custom event. */
         eventType?: number;
+        excludeBots?: string;
         /** @description Set a non-empty value to exclude visits with only one pageview. */
         excludeBounce?: string;
         /** @description Hostname on which the activity occurred. */
@@ -16986,6 +17001,7 @@ export interface operations {
         region?: string;
         /** @description ID of a saved segment used to filter results. */
         segment?: string;
+        source?: string;
         /** @description Start of the date range as a Unix timestamp in milliseconds. */
         startAt: number;
         /** @description Tag attached to the tracked activity. */
@@ -17171,6 +17187,7 @@ export interface operations {
         event?: string;
         /** @description Event type: 1 for a pageview or 2 for a custom event. */
         eventType?: number;
+        excludeBots?: string;
         /** @description Set a non-empty value to exclude visits with only one pageview. */
         excludeBounce?: string;
         /** @description Hostname on which the activity occurred. */
@@ -17191,6 +17208,7 @@ export interface operations {
         region?: string;
         /** @description ID of a saved segment used to filter results. */
         segment?: string;
+        source?: string;
         /** @description Start of the date range as a Unix timestamp in milliseconds. */
         startAt: number;
         startStep?: string;
@@ -17317,6 +17335,7 @@ export interface operations {
         event?: string;
         /** @description Event type: 1 for a pageview or 2 for a custom event. */
         eventType?: number;
+        excludeBots?: string;
         /** @description Set a non-empty value to exclude visits with only one pageview. */
         excludeBounce?: string;
         /** @description Hostname on which the activity occurred. */
@@ -17343,6 +17362,7 @@ export interface operations {
         search?: string;
         /** @description ID of a saved segment used to filter results. */
         segment?: string;
+        source?: string;
         /** @description Start of the date range as a Unix timestamp in milliseconds. */
         startAt?: number;
         /** @description Start of the date range as an ISO 8601 date or date-time. */
@@ -17594,6 +17614,7 @@ export interface operations {
         event?: string;
         /** @description Event type: 1 for a pageview or 2 for a custom event. */
         eventType?: number;
+        excludeBots?: string;
         /** @description Set a non-empty value to exclude visits with only one pageview. */
         excludeBounce?: string;
         /** @description Hostname on which the activity occurred. */
@@ -17614,6 +17635,7 @@ export interface operations {
         region?: string;
         /** @description ID of a saved segment used to filter results. */
         segment?: string;
+        source?: string;
         /** @description Start of the date range as a Unix timestamp in milliseconds. */
         startAt?: number;
         /** @description Start of the date range as an ISO 8601 date or date-time. */
@@ -17714,6 +17736,7 @@ export interface operations {
         event?: string;
         /** @description Event type: 1 for a pageview or 2 for a custom event. */
         eventType?: number;
+        excludeBots?: string;
         /** @description Set a non-empty value to exclude visits with only one pageview. */
         excludeBounce?: string;
         /** @description Hostname on which the activity occurred. */
@@ -17736,6 +17759,7 @@ export interface operations {
         region?: string;
         /** @description ID of a saved segment used to filter results. */
         segment?: string;
+        source?: string;
         /** @description Start of the date range as a Unix timestamp in milliseconds. */
         startAt: number;
         /** @description Tag attached to the tracked activity. */
@@ -17859,6 +17883,7 @@ export interface operations {
         event?: string;
         /** @description Event type: 1 for a pageview or 2 for a custom event. */
         eventType?: number;
+        excludeBots?: string;
         /** @description Set a non-empty value to exclude visits with only one pageview. */
         excludeBounce?: string;
         /** @description Hostname on which the activity occurred. */
@@ -17883,6 +17908,7 @@ export interface operations {
         region?: string;
         /** @description ID of a saved segment used to filter results. */
         segment?: string;
+        source?: string;
         /** @description Start of the date range as a Unix timestamp in milliseconds. */
         startAt: number;
         /** @description Tag attached to the tracked activity. */
@@ -18009,6 +18035,7 @@ export interface operations {
         event?: string;
         /** @description Event type: 1 for a pageview or 2 for a custom event. */
         eventType?: number;
+        excludeBots?: string;
         /** @description Set a non-empty value to exclude visits with only one pageview. */
         excludeBounce?: string;
         /** @description Hostname on which the activity occurred. */
@@ -18029,6 +18056,7 @@ export interface operations {
         region?: string;
         /** @description ID of a saved segment used to filter results. */
         segment?: string;
+        source?: string;
         /** @description Start of the date range as a Unix timestamp in milliseconds. */
         startAt: number;
         /** @description Tag attached to the tracked activity. */
@@ -18726,6 +18754,7 @@ export interface operations {
         event?: string;
         /** @description Event type: 1 for a pageview or 2 for a custom event. */
         eventType?: number;
+        excludeBots?: string;
         /** @description Set a non-empty value to exclude visits with only one pageview. */
         excludeBounce?: string;
         /** @description Hostname on which the activity occurred. */
@@ -18746,6 +18775,7 @@ export interface operations {
         region?: string;
         /** @description ID of a saved segment used to filter results. */
         segment?: string;
+        source?: string;
         /** @description Start of the date range as a Unix timestamp in milliseconds. */
         startAt: number;
         /** @description Tag attached to the tracked activity. */
@@ -21147,6 +21177,7 @@ export interface operations {
         event?: string;
         /** @description Event type: 1 for a pageview or 2 for a custom event. */
         eventType?: number;
+        excludeBots?: string;
         /** @description Set a non-empty value to exclude visits with only one pageview. */
         excludeBounce?: string;
         /** @description Hostname on which the activity occurred. */
@@ -21175,6 +21206,7 @@ export interface operations {
         search?: string;
         /** @description ID of a saved segment used to filter results. */
         segment?: string;
+        source?: string;
         /** @description Start of the date range as a Unix timestamp in milliseconds. */
         startAt?: number;
         /** @description Start of the date range as an ISO 8601 date or date-time. */
@@ -22221,6 +22253,7 @@ export interface operations {
         event?: string;
         /** @description Event type: 1 for a pageview or 2 for a custom event. */
         eventType?: number;
+        excludeBots?: string;
         /** @description Set a non-empty value to exclude visits with only one pageview. */
         excludeBounce?: string;
         /** @description Hostname on which the activity occurred. */
@@ -22241,6 +22274,7 @@ export interface operations {
         region?: string;
         /** @description ID of a saved segment used to filter results. */
         segment?: string;
+        source?: string;
         /** @description Start of the date range as a Unix timestamp in milliseconds. */
         startAt?: number;
         /** @description Start of the date range as an ISO 8601 date or date-time. */
@@ -22470,6 +22504,7 @@ export interface operations {
         event?: string;
         /** @description Event type: 1 for a pageview or 2 for a custom event. */
         eventType?: number;
+        excludeBots?: string;
         /** @description Set a non-empty value to exclude visits with only one pageview. */
         excludeBounce?: string;
         /** @description Hostname on which the activity occurred. */
@@ -22490,6 +22525,7 @@ export interface operations {
         region?: string;
         /** @description ID of a saved segment used to filter results. */
         segment?: string;
+        source?: string;
         /** @description Start of the date range as a Unix timestamp in milliseconds. */
         startAt: number;
         /** @description Tag attached to the tracked activity. */

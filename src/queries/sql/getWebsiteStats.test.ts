@@ -66,7 +66,9 @@ describe('getWebsiteStats default bounce path', () => {
     const [query] = prismaRawQuery.mock.calls[0];
 
     expect(query).toContain('t.c = 1 and t.has_custom_event = 0');
-    expect(query).toContain('max(case when website_event.event_type = 2 then 1 else 0 end) as "has_custom_event"');
+    expect(query).toContain(
+      `max(case when website_event.event_type = 2 and coalesce(website_event.event_name, '') not in ('page_scroll_depth', 'web_vitals') then 1 else 0 end) as "has_custom_event"`,
+    );
     expect(query).not.toContain('left join (');
   });
 

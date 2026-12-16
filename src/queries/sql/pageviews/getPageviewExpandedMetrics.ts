@@ -1,4 +1,5 @@
 import clickhouse from '@/lib/clickhouse';
+import { toClickHouseSourceExpr, toPostgresSourceExpr } from '@/lib/bots';
 import {
   FILTER_COLUMNS,
   GROUPED_DOMAINS,
@@ -57,7 +58,23 @@ async function relationalQuery(
 
   let entryExitQuery = '';
   let excludeDomain = '';
-  if (column === 'referrer_domain') {
+  if (type === 'source') {
+    entryExitQuery = `
+      join (
+        select distinct on (visit_id)
+          visit_id,
+          referrer_domain,
+          hostname
+        from website_event
+        where website_event.website_id = {{websiteId::uuid}}
+          and website_event.created_at between {{startDate}} and {{endDate}}
+          and website_event.event_type NOT IN (2, 5)
+        order by visit_id, created_at asc
+      ) src
+      on src.visit_id = website_event.visit_id
+    `;
+    column = toPostgresSourceExpr('src.referrer_domain', 'src.hostname');
+  } else if (column === 'referrer_domain') {
     excludeDomain = `and website_event.referrer_domain != regexp_replace(website_event.hostname, '^www.', '')
       and website_event.referrer_domain != ''`;
     if (type === 'domain') {
@@ -156,7 +173,20 @@ async function clickhouseQuery(
   let entryExitQuery = '';
   let selectColumn = column;
 
-  if (column === 'referrer_domain') {
+  if (type === 'source') {
+    entryExitQuery = `
+      JOIN (select visit_id,
+          argMin(referrer_domain, created_at) referrer_domain,
+          argMin(hostname, created_at) hostname
+      from website_event
+      where website_id = {websiteId:UUID}
+        and created_at between {startDate:DateTime64} and {endDate:DateTime64}
+        and event_type NOT IN (2, 5)
+      group by visit_id) src
+      ON src.visit_id = website_event.visit_id`;
+    column = toClickHouseSourceExpr('src.referrer_domain', 'src.hostname');
+    selectColumn = column;
+  } else if (column === 'referrer_domain') {
     excludeDomain = `and referrer_domain != hostname and referrer_domain != ''`;
     if (type === 'domain') {
       column = toClickHouseGroupedReferrer(GROUPED_DOMAINS);

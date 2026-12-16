@@ -150,6 +150,7 @@ export interface DateParams {
 export interface FilterParams {
   path?: string;
   referrer?: string;
+  source?: string;
   title?: string;
   query?: string;
   host?: string;
@@ -168,6 +169,7 @@ export interface FilterParams {
   cohort?: string;
   compare?: string;
   excludeBounce?: boolean;
+  excludeBots?: boolean;
   match?: 'all' | 'any';
 }
 

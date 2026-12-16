@@ -2,6 +2,11 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { readReplicas } from '@prisma/extension-read-replicas';
 import debug from 'debug';
 import { PrismaClient } from '@/generated/prisma/client';
+import {
+  getExcludeBotsPostgresClause,
+  getPassiveEventsSqlList,
+  toPostgresSourceExpr,
+} from './bots';
 import { DATA_TYPE, DEFAULT_PAGE_SIZE, FILTER_COLUMNS, OPERATORS, SESSION_COLUMNS } from './constants';
 import { filtersObjectToArray } from './params';
 import type { Operator, PropertyFilter, QueryFilters, QueryOptions } from './types';
@@ -146,21 +151,31 @@ function mapFilter(
     name = name.slice('cohort_'.length);
   }
 
-  const table = SESSION_COLUMNS.includes(name) ? 'session' : 'website_event';
+  const expr =
+    name === 'source'
+      ? `(select ${toPostgresSourceExpr('e0.referrer_domain', 'e0.hostname')}
+          from website_event e0
+          where e0.website_id = website_event.website_id
+            and e0.visit_id = website_event.visit_id
+            and e0.created_at between {{startDate}} and {{endDate}}
+            and e0.event_type NOT IN (2, 5)
+          order by e0.created_at asc
+          limit 1)`
+      : `${SESSION_COLUMNS.includes(name) ? 'session' : 'website_event'}.${column}`;
 
   switch (operator) {
     case OPERATORS.equals:
-      return `${table}.${column} = ANY(${value})`;
+      return `${expr} = ANY(${value})`;
     case OPERATORS.notEquals:
-      return `${table}.${column} != ALL(${value})`;
+      return `${expr} != ALL(${value})`;
     case OPERATORS.contains:
-      return `${table}.${column} ilike ${value}`;
+      return `${expr} ilike ${value}`;
     case OPERATORS.doesNotContain:
-      return `${table}.${column} not ilike ${value}`;
+      return `${expr} not ilike ${value}`;
     case OPERATORS.regex:
-      return `${table}.${column} ~* ${value}`;
+      return `${expr} ~* ${value}`;
     case OPERATORS.notRegex:
-      return `${table}.${column} !~* ${value}`;
+      return `${expr} !~* ${value}`;
     default:
       return '';
   }
@@ -248,7 +263,7 @@ function getExcludeBounceQuery(filters: Record<string, any>) {
     having sum(case when event_type NOT IN (2, 5) then 1 else 0 end) > 1
       or (
         sum(case when event_type NOT IN (2, 5) then 1 else 0 end) = 1
-        and sum(case when event_type = 2 then 1 else 0 end) > 0
+        and sum(case when event_type = 2 and coalesce(event_name, '') not in (${getPassiveEventsSqlList()}) then 1 else 0 end) > 0
       )
     ) excludeBounce
     on excludeBounce.session_id = website_event.session_id
@@ -312,13 +327,21 @@ function parseFilters(filters: Record<string, any>, options?: QueryOptions) {
     params: sessionPropertyFilterParams,
   } = getSessionPropertyFilterQuery((filters as QueryFilters).sessionPropertyFilters, filters.timezone);
 
+  const excludeBots = filters.excludeBots === true;
+  const excludeBotsQuery = excludeBots ? getExcludeBotsPostgresClause('session') : '';
+
   return {
     joinSessionQuery:
-      options?.joinSession || joinSession
+      options?.joinSession || joinSession || excludeBots
         ? `inner join session on website_event.session_id = session.session_id and website_event.website_id = session.website_id`
         : '',
     dateQuery: getDateQuery(filters),
-    filterQuery: [getFilterQuery(filters, options), eventPropertyFilterQuery, sessionPropertyFilterQuery]
+    filterQuery: [
+      getFilterQuery(filters, options),
+      eventPropertyFilterQuery,
+      sessionPropertyFilterQuery,
+      excludeBotsQuery,
+    ]
       .filter(Boolean)
       .join('\n'),
     queryParams: {

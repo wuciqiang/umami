@@ -16,8 +16,14 @@ export function Legend({
   return (
     <Row gap wrap="wrap" justifyContent="center">
       {items.map(item => {
-        const { text, fillStyle, hidden } = item;
-        const color = colord(fillStyle);
+        const { text, fillStyle, strokeStyle, hidden } = item;
+        const rawColor =
+          typeof fillStyle === 'string' && fillStyle !== 'transparent' && fillStyle !== 'rgba(0,0,0,0)'
+            ? fillStyle
+            : typeof strokeStyle === 'string'
+              ? strokeStyle
+              : '#2680eb';
+        const color = colord(rawColor);
 
         return (
           <Row key={text} onClick={() => onClick(item)}>

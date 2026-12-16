@@ -28,6 +28,7 @@ describe('useFields', () => {
       'path',
       'query',
       'title',
+      'source',
       'referrer',
       'country',
       'region',

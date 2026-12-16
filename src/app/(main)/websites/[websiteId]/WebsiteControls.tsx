@@ -1,5 +1,6 @@
 import { Column, Grid, Row } from '@umami/react-zen';
 import { useShare } from '@/components/hooks';
+import { BotFilterToggle } from '@/components/input/BotFilterToggle';
 import { ExportButton } from '@/components/input/ExportButton';
 import { FilterBar } from '@/components/input/FilterBar';
 import { MonthFilter } from '@/components/input/MonthFilter';
@@ -30,9 +31,12 @@ export function WebsiteControls({
   return (
     <Column gap>
       <Grid columns={{ base: '1fr', md: 'auto 1fr' }} gap>
-        <Row alignItems="center" justifyContent="flex-start" gap="4">
+        <Row alignItems="center" justifyContent="flex-start" gap="3" wrap="wrap">
           {showFilter && (
-            <WebsiteFilterButton websiteId={websiteId} allowBounceFilter={allowBounceFilter} />
+            <>
+              <WebsiteFilterButton websiteId={websiteId} allowBounceFilter={allowBounceFilter} />
+              <BotFilterToggle />
+            </>
           )}
         </Row>
         <Row alignItems="center" justifyContent={{ base: 'flex-start', md: 'flex-end' }}>

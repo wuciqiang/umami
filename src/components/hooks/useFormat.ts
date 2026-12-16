@@ -1,4 +1,5 @@
-import { BROWSERS, OS_NAMES } from '@/lib/constants';
+import { DIRECT_SOURCE } from '@/lib/bots';
+import { BROWSERS, GROUPED_DOMAINS, OS_NAMES } from '@/lib/constants';
 import regions from '../../../public/iso-3166-2.json';
 import { useCountryNames } from './useCountryNames';
 import { useLanguageNames } from './useLanguageNames';
@@ -40,8 +41,18 @@ export function useFormat() {
     return languageNames[value?.split('-')[0]] || value;
   };
 
+  const formatSource = (value: string): string => {
+    if (!value || value === DIRECT_SOURCE) {
+      return t(labels.directNone);
+    }
+    const grouped = GROUPED_DOMAINS.find(({ domain }) => domain === value);
+    return grouped ? grouped.name : value;
+  };
+
   const formatValue = (value: string, type: string, data?: Record<string, any>): string => {
     switch (type) {
+      case 'source':
+        return formatSource(value);
       case 'os':
         return formatOS(value);
       case 'browser':

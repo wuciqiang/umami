@@ -374,9 +374,22 @@ type MetricEntry = PerformanceEntry & {
 
   /* Tracking functions */
 
+  const isAutomatedBrowser = () => {
+    const win = window as unknown as Record<string, unknown>;
+    return Boolean(
+      navigator?.webdriver === true ||
+        win.__playwright__binding__ ||
+        win.__pwInitScripts ||
+        win._phantom ||
+        win.__nightmare ||
+        win.Cypress,
+    );
+  };
+
   const trackingDisabled = () =>
     disabled ||
     !website ||
+    isAutomatedBrowser() ||
     localStorage?.getItem('umami.disabled') ||
     (domain && !domains.includes(hostname)) ||
     (dnt && hasDoNotTrack());

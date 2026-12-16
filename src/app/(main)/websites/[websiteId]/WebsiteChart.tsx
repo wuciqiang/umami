@@ -10,9 +10,21 @@ import {
   useWebsiteAnnotationsQuery,
 } from '@/components/hooks';
 import { useWebsitePageviewsQuery } from '@/components/hooks/queries/useWebsitePageviewsQuery';
-import { PageviewsChart } from '@/components/metrics/PageviewsChart';
+import { type ChartVariant, PageviewsChart } from '@/components/metrics/PageviewsChart';
 import { type AnnotationRange, getAnnotationDateRangeValue } from '@/lib/annotations';
 import { DATE_FUNCTIONS } from '@/lib/date';
+import type { WebsiteMetricKey } from './WebsiteMetricsBar';
+
+function mapCompareSeries(
+  base: Array<{ x: string; y: number }> = [],
+  prev: Array<{ x: string; y: number }> = [],
+) {
+  return base.map(({ x }, i) => ({
+    x,
+    y: prev[i]?.y,
+    d: prev[i]?.x,
+  }));
+}
 
 export function WebsiteChart({
   websiteId,
@@ -20,12 +32,18 @@ export function WebsiteChart({
   showAnnotations,
   onAnnotationMoreClick,
   legendActions,
+  chartType = 'line',
+  activeMetric = 'visitors',
+  overlayViews = false,
 }: {
   websiteId: string;
   compareMode?: boolean;
   showAnnotations?: boolean;
   onAnnotationMoreClick?: (range: AnnotationRange) => void;
   legendActions?: ReactNode;
+  chartType?: ChartVariant;
+  activeMetric?: WebsiteMetricKey;
+  overlayViews?: boolean;
 }) {
   const { timezone, localFromUtc, localToUtc } = useTimezone();
   const { dateRange, dateCompare } = useDateRange({ timezone: timezone });
@@ -41,7 +59,7 @@ export function WebsiteChart({
     websiteId,
     compare: compareMode ? dateCompare?.compare : undefined,
   });
-  const { pageviews, sessions, compare } = (data || {}) as any;
+  const { pageviews, sessions, series, compare } = (data || {}) as any;
   const canDrillIntoAnnotation =
     unit !== 'hour' && unit !== 'minute' && !isSameDay(startDate, endDate);
 
@@ -53,18 +71,24 @@ export function WebsiteChart({
     return {
       pageviews,
       sessions,
+      series,
       ...(compare && {
         compare: {
-          pageviews: pageviews.map(({ x }, i) => ({
-            x,
-            y: compare.pageviews[i]?.y,
-            d: compare.pageviews[i]?.x,
-          })),
-          sessions: sessions.map(({ x }, i) => ({
-            x,
-            y: compare.sessions[i]?.y,
-            d: compare.sessions[i]?.x,
-          })),
+          pageviews: mapCompareSeries(pageviews, compare.pageviews),
+          sessions: mapCompareSeries(sessions, compare.sessions),
+          ...(series &&
+            compare.series && {
+              series: {
+                visitors: mapCompareSeries(series.visitors, compare.series.visitors),
+                visits: mapCompareSeries(series.visits, compare.series.visits),
+                pageviews: mapCompareSeries(series.pageviews, compare.series.pageviews),
+                bounceRate: mapCompareSeries(series.bounceRate, compare.series.bounceRate),
+                visitDuration: mapCompareSeries(
+                  series.visitDuration,
+                  compare.series.visitDuration,
+                ),
+              },
+            }),
         },
       }),
     };
@@ -91,9 +115,9 @@ export function WebsiteChart({
   }, [annotationData, timezone, unit, canDrillIntoAnnotation]);
 
   const handleAnnotationClick = useCallback(
-    (annotations: ChartAnnotation[]) => {
-      const [annotation] = annotations;
-      const hasOneDate = annotations.every(item => isSameDay(item.date, annotation.date));
+    (clicked: ChartAnnotation[]) => {
+      const [annotation] = clicked;
+      const hasOneDate = clicked.every(item => isSameDay(item.date, annotation.date));
 
       if (hasOneDate) {
         router.push(
@@ -106,12 +130,12 @@ export function WebsiteChart({
       }
 
       const markerDate = annotation.markerDate || annotation.date;
-      const startDate = DATE_FUNCTIONS.month.start(markerDate);
-      const endDate = DATE_FUNCTIONS.month.end(markerDate);
+      const start = DATE_FUNCTIONS.month.start(markerDate);
+      const end = DATE_FUNCTIONS.month.end(markerDate);
 
       router.push(
         updateParams({
-          date: `range:${startDate.getTime()}:${endDate.getTime()}`,
+          date: `range:${start.getTime()}:${end.getTime()}`,
           offset: undefined,
         }),
       );
@@ -120,8 +144,8 @@ export function WebsiteChart({
   );
 
   const handleAnnotationMoreClick = useCallback(
-    (annotations: ChartAnnotation[]) => {
-      const markerDate = annotations[0].markerDate || annotations[0].date;
+    (clicked: ChartAnnotation[]) => {
+      const markerDate = clicked[0].markerDate || clicked[0].date;
       const { start, end } = DATE_FUNCTIONS[unit];
 
       onAnnotationMoreClick?.({
@@ -135,15 +159,18 @@ export function WebsiteChart({
   return (
     <LoadingPanel data={data} isFetching={isFetching} isLoading={isLoading} error={error}>
       <PageviewsChart
-        key={value}
+        key={`${value}-${chartType}-${activeMetric}-${overlayViews ? 'ov' : 'single'}`}
         data={chartData}
-        legendActions={legendActions}
         minDate={startDate}
         maxDate={endDate}
         unit={unit}
+        chartType={chartType}
+        activeMetric={activeMetric}
+        overlayViews={overlayViews}
         annotations={annotations}
-        onAnnotationClick={handleAnnotationClick}
+        onAnnotationClick={canDrillIntoAnnotation ? handleAnnotationClick : undefined}
         onAnnotationMoreClick={onAnnotationMoreClick ? handleAnnotationMoreClick : undefined}
+        legendActions={legendActions}
       />
     </LoadingPanel>
   );

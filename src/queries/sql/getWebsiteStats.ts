@@ -1,4 +1,5 @@
 import clickhouse from '@/lib/clickhouse';
+import { getPassiveEventsSqlList } from '@/lib/bots';
 import { EVENT_COLUMNS, EVENT_TYPE } from '@/lib/constants';
 import { CLICKHOUSE, PRISMA, runQuery } from '@/lib/db';
 import prisma from '@/lib/prisma';
@@ -55,7 +56,7 @@ async function relationalQuery(
           sum(case when website_event.event_type NOT IN (2, 5) then 1 else 0 end) as "c",
           min(case when website_event.event_type NOT IN (2, 5) then website_event.created_at end) as "min_time",
           max(case when website_event.event_type NOT IN (2, 5) then website_event.created_at end) as "max_time",
-          max(case when website_event.event_type = ${EVENT_TYPE.customEvent} then 1 else 0 end) as "has_custom_event"
+          max(case when website_event.event_type = ${EVENT_TYPE.customEvent} and coalesce(website_event.event_name, '') not in (${getPassiveEventsSqlList()}) then 1 else 0 end) as "has_custom_event"
         from website_event
         ${cohortQuery}
         ${excludeBounceQuery}
@@ -85,6 +86,7 @@ async function relationalQuery(
         where website_id = {{websiteId::uuid}}
           and created_at between {{startDate}} and {{endDate}}
           and event_type = ${EVENT_TYPE.customEvent}
+          and coalesce(event_name, '') not in (${getPassiveEventsSqlList()})
         group by 1, 2
       ) as e
         on e.session_id = t.session_id

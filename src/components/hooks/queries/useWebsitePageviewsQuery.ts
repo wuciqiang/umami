@@ -3,9 +3,28 @@ import { useApi } from '../useApi';
 import { useDateParameters } from '../useDateParameters';
 import { useFilterParameters } from '../useFilterParameters';
 
+export interface TimeSeriesPoint {
+  x: string;
+  y: number;
+}
+
+export interface WebsiteMetricSeries {
+  visitors: TimeSeriesPoint[];
+  visits: TimeSeriesPoint[];
+  pageviews: TimeSeriesPoint[];
+  bounceRate: TimeSeriesPoint[];
+  visitDuration: TimeSeriesPoint[];
+}
+
 export interface WebsitePageviewsData {
-  pageviews: { x: string; y: number }[];
-  sessions: { x: string; y: number }[];
+  pageviews: TimeSeriesPoint[];
+  sessions: TimeSeriesPoint[];
+  series?: WebsiteMetricSeries;
+  compare?: {
+    pageviews: TimeSeriesPoint[];
+    sessions: TimeSeriesPoint[];
+    series?: WebsiteMetricSeries;
+  };
 }
 
 export function useWebsitePageviewsQuery(

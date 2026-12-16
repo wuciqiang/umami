@@ -35,6 +35,7 @@ export function useFilterParameters({
       segment: allowFilter ? query.segment : undefined,
       cohort: allowFilter ? query.cohort : undefined,
       excludeBounce: allowFilter ? query.excludeBounce : undefined,
+      excludeBots: allowFilter && query.excludeBots !== 'false' ? 'true' : undefined,
       match: allowFilter ? query.match : undefined,
     } as Record<string, any>;
 

@@ -45,6 +45,7 @@ export function withDateRange<T extends z.ZodRawShape>(shape?: T) {
 export const filterParams = {
   path: z.string().optional(),
   referrer: z.string().optional(),
+  source: z.string().optional(),
   title: z.string().optional(),
   query: z.string().optional(),
   os: z.string().optional(),
@@ -67,6 +68,7 @@ export const filterParams = {
   cohort: z.uuid().optional(),
   eventType: z.coerce.number().int().positive().optional(),
   excludeBounce: z.string().optional(),
+  excludeBots: z.string().optional(),
   match: z.enum(['all', 'any']).optional(),
 };
 

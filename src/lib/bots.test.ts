@@ -1,0 +1,63 @@
+import { describe, expect, test } from 'vitest';
+import {
+  BOT_SCREENS,
+  getExcludeBotsClickHouseClause,
+  getExcludeBotsPostgresClause,
+  isAutomatedClient,
+  isIgnoredReferrerDomain,
+  isSuspectBotScreen,
+} from './bots';
+
+describe('bots detection & filter helpers', () => {
+  test('isAutomatedClient rejects headless, webdriver, empty UA, and 0x0 screens', () => {
+    expect(isAutomatedClient('', '1920x1080')).toBe(true);
+    expect(isAutomatedClient('Mozilla/5.0 HeadlessChrome/131.0.0.0', '1920x1080')).toBe(true);
+    expect(isAutomatedClient('Mozilla/5.0 Playwright/1.48', '1920x1080')).toBe(true);
+    expect(isAutomatedClient('Mozilla/5.0 Chrome/131.0.0.0', '0x0')).toBe(true);
+
+    expect(
+      isAutomatedClient(
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36',
+        '1920x1080',
+      ),
+    ).toBe(false);
+    // Allow residential proxy screens through ingestion so the dashboard toggle can inspect or filter them
+    expect(
+      isAutomatedClient(
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36',
+        '1280x1200',
+      ),
+    ).toBe(false);
+  });
+
+  test('isSuspectBotScreen flags known scraper screens and near-square viewports without flagging real monitors', () => {
+    for (const s of BOT_SCREENS) {
+      expect(isSuspectBotScreen(s)).toBe(true);
+    }
+    expect(isSuspectBotScreen('1200x1113')).toBe(true);
+    expect(isSuspectBotScreen('1381x1293')).toBe(true);
+
+    // Real desktop/laptop/mobile screens must not be flagged
+    for (const real of ['1920x1080', '2560x1440', '1536x864', '1440x900', '1470x956', '390x844', '384x832', '1920x1200', '1707x1067']) {
+      expect(isSuspectBotScreen(real)).toBe(false);
+    }
+  });
+
+  test('isIgnoredReferrerDomain catches Stripe checkout and OAuth redirects', () => {
+    expect(isIgnoredReferrerDomain('checkout.stripe.com')).toBe(true);
+    expect(isIgnoredReferrerDomain('accounts.google.com')).toBe(true);
+    expect(isIgnoredReferrerDomain('google.com')).toBe(false);
+    expect(isIgnoredReferrerDomain('chatgpt.com')).toBe(false);
+  });
+
+  test('SQL predicates include all known bot screens and near-square range', () => {
+    const pg = getExcludeBotsPostgresClause();
+    const ch = getExcludeBotsClickHouseClause();
+    for (const s of BOT_SCREENS) {
+      expect(pg).toContain(`'${s}'`);
+      expect(ch).toContain(`'${s}'`);
+    }
+    expect(pg).toContain('between 900 and 1500');
+    expect(ch).toContain('between 900 and 1500');
+  });
+});

@@ -2,6 +2,7 @@ import { startOfHour } from 'date-fns';
 import { isbot } from 'isbot';
 import { z } from 'zod';
 import clickhouse from '@/lib/clickhouse';
+import { isAutomatedClient, isIgnoredReferrerDomain } from '@/lib/bots';
 import { CACHE_TOKEN_TYPE, COLLECTION_TYPE, EVENT_TYPE, FIELD_LENGTH } from '@/lib/constants';
 import { getSalt, hash, secret, uuid } from '@/lib/crypto';
 import { getClientInfo, hasBlockedIp } from '@/lib/detect';
@@ -139,8 +140,8 @@ export async function POST(request: Request) {
       payload,
     );
 
-    // Bot check
-    if (!process.env.DISABLE_BOT_CHECK && isbot(userAgent)) {
+    // Bot check (UA bots + unambiguous headless/automated clients)
+    if (!process.env.DISABLE_BOT_CHECK && (isbot(userAgent) || isAutomatedClient(userAgent, screen))) {
       return json({ beep: 'boop' });
     }
 
@@ -248,8 +249,10 @@ export async function POST(request: Request) {
         referrerQuery = referrerUrl.search.substring(1);
         referrerDomain = referrerUrl.hostname.replace(/^www\./, '');
 
-        // Never save the referrer domain for self-referrals
-        if (referrerDomain === eventDomain) {
+        // Never save the referrer domain for self-referrals or payment/OAuth transit domains
+        const isSelfReferral = referrerDomain === eventDomain;
+        const isTransitReferral = isIgnoredReferrerDomain(referrerDomain);
+        if (isSelfReferral || isTransitReferral) {
           referrerDomain = undefined;
         }
       }

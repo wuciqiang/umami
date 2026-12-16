@@ -184,3 +184,23 @@ describe('pagedRawQuery default ordering', () => {
     expect(queryRaw.mock.calls[1][0]).not.toMatch(/order by/);
   });
 });
+
+describe('parseFilters bot & source support', () => {
+  test('joins session and appends bot screen exclusions when excludeBots is true', () => {
+    const off = prisma.parseFilters({ websiteId: 'w1' });
+    expect(off.joinSessionQuery).toBe('');
+    expect(off.filterQuery).not.toContain('1280x1200');
+
+    const on = prisma.parseFilters({ websiteId: 'w1', excludeBots: true });
+    expect(on.joinSessionQuery).toContain('inner join session');
+    expect(on.filterQuery).toContain('1280x1200');
+    expect(on.filterQuery).toContain('between 900 and 1500');
+  });
+
+  test('translates source filters via visit landing-page normalized source expression', () => {
+    const parsed = prisma.parseFilters({ websiteId: 'w1', source: 'eq.__direct__' });
+    expect(parsed.filterQuery).toContain("'__direct__'");
+    expect(parsed.filterQuery).toContain('order by e0.created_at asc');
+    expect(parsed.queryParams.source).toEqual(['__direct__']);
+  });
+});

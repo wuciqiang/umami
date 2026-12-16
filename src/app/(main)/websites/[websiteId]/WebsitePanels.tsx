@@ -26,21 +26,21 @@ export function WebsitePanels({ websiteId }: { websiteId: string }) {
           <Tabs>
             <TabList>
               <Tab id="path">{t(labels.path)}</Tab>
-              <Tab id="fullPath">{t(labels.url)}</Tab>
               <Tab id="entry">{t(labels.entry)}</Tab>
+              <Tab id="fullPath">{t(labels.url)}</Tab>
               <Tab id="exit">{t(labels.exit)}</Tab>
             </TabList>
             <TabPanel id="path">
               <MetricsTable type="path" title={t(labels.path)} {...tableProps} />
             </TabPanel>
+            <TabPanel id="entry">
+              <MetricsTable type="entry" title={t(labels.entry)} {...tableProps} />
+            </TabPanel>
             <TabPanel id="fullPath">
               <MetricsTable type="fullPath" title={t(labels.url)} {...tableProps} />
             </TabPanel>
-            <TabPanel id="entry">
-              <MetricsTable type="entry" title={t(labels.path)} {...tableProps} />
-            </TabPanel>
             <TabPanel id="exit">
-              <MetricsTable type="exit" title={t(labels.path)} {...tableProps} />
+              <MetricsTable type="exit" title={t(labels.exit)} {...tableProps} />
             </TabPanel>
           </Tabs>
         </Panel>
@@ -48,9 +48,13 @@ export function WebsitePanels({ websiteId }: { websiteId: string }) {
           <Heading size="2xl">{t(labels.sources)}</Heading>
           <Tabs>
             <TabList>
+              <Tab id="source">{t(labels.allSources)}</Tab>
               <Tab id="referrer">{t(labels.referrers)}</Tab>
               <Tab id="channel">{t(labels.channels)}</Tab>
             </TabList>
+            <TabPanel id="source">
+              <MetricsTable type="source" title={t(labels.allSources)} {...tableProps} />
+            </TabPanel>
             <TabPanel id="referrer">
               <MetricsTable type="referrer" title={t(labels.referrer)} {...tableProps} />
             </TabPanel>

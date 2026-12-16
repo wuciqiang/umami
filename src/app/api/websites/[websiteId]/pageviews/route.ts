@@ -3,7 +3,7 @@ import { getQueryFilters, parseRequest } from '@/lib/request';
 import { json, unauthorized } from '@/lib/response';
 import { filterParams, withDateRange } from '@/lib/schema';
 import { canViewWebsiteSection } from '@/permissions';
-import { getPageviewStats, getSessionStats } from '@/queries/sql';
+import { getWebsiteTimeSeries } from '@/queries/sql';
 
 export async function GET(
   request: Request,
@@ -27,10 +27,7 @@ export async function GET(
 
   const filters = await getQueryFilters(query, websiteId);
 
-  const [pageviews, sessions] = await Promise.all([
-    getPageviewStats(websiteId, filters),
-    getSessionStats(websiteId, filters),
-  ]);
+  const current = await getWebsiteTimeSeries(websiteId, filters);
 
   if (filters.compare) {
     const { startDate: compareStartDate, endDate: compareEndDate } = getCompareDate(
@@ -39,32 +36,31 @@ export async function GET(
       filters.endDate,
     );
 
-    const [comparePageviews, compareSessions] = await Promise.all([
-      getPageviewStats(websiteId, {
-        ...filters,
-        startDate: compareStartDate,
-        endDate: compareEndDate,
-      }),
-      getSessionStats(websiteId, {
-        ...filters,
-        startDate: compareStartDate,
-        endDate: compareEndDate,
-      }),
-    ]);
+    const compare = await getWebsiteTimeSeries(websiteId, {
+      ...filters,
+      startDate: compareStartDate,
+      endDate: compareEndDate,
+    });
 
     return json({
-      pageviews,
-      sessions,
+      pageviews: current.pageviews,
+      sessions: current.sessions,
+      series: current.series,
       startDate: filters.startDate,
       endDate: filters.endDate,
       compare: {
-        pageviews: comparePageviews,
-        sessions: compareSessions,
+        pageviews: compare.pageviews,
+        sessions: compare.sessions,
+        series: compare.series,
         startDate: compareStartDate,
         endDate: compareEndDate,
       },
     });
   }
 
-  return json({ pageviews, sessions });
+  return json({
+    pageviews: current.pageviews,
+    sessions: current.sessions,
+    series: current.series,
+  });
 }

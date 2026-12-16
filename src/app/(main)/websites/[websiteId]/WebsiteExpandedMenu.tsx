@@ -90,6 +90,12 @@ export function WebsiteExpandedMenu({
       label: t(labels.sources),
       items: [
         {
+          id: 'source',
+          label: t(labels.allSources),
+          path: updateParams({ view: 'source' }),
+          icon: <Globe />,
+        },
+        {
           id: 'referrer',
           label: t(labels.referrer),
           path: updateParams({ view: 'referrer' }),

@@ -436,6 +436,50 @@ describe('event url and referrer parsing', () => {
     ).toEqual(['chatgpt.com', 'perplexity.ai', 'google.com', undefined, undefined]);
   });
 
+  test('ignores Stripe checkout and OAuth transit domains as external referrers', async () => {
+    await callPOST({
+      type: 'event',
+      payload: {
+        website: WEBSITE_ID,
+        hostname: 'example.com',
+        url: '/app/billing',
+        referrer: 'https://checkout.stripe.com/c/pay/cs_123',
+      },
+    });
+    await callPOST({
+      type: 'event',
+      payload: {
+        website: WEBSITE_ID,
+        hostname: 'example.com',
+        url: '/auth/callback/',
+        referrer: 'https://accounts.google.com/',
+      },
+    });
+
+    expect(
+      saveEventMock.mock.calls.map(([arg]) => (arg as Record<string, any>).referrerDomain),
+    ).toEqual([undefined, undefined]);
+  });
+
+  test('drops unambiguous headless UA and 0x0 screens at ingestion', async () => {
+    getClientInfoMock.mockResolvedValueOnce({
+      ...defaultClientInfo,
+      userAgent: 'Mozilla/5.0 HeadlessChrome/131.0.0.0 Safari/537.36',
+    } as any);
+    const res1 = await callPOST({
+      type: 'event',
+      payload: { website: WEBSITE_ID, hostname: 'example.com', url: '/', screen: '1920x1080' },
+    });
+    expect(await res1.json()).toEqual({ beep: 'boop' });
+
+    const res2 = await callPOST({
+      type: 'event',
+      payload: { website: WEBSITE_ID, hostname: 'example.com', url: '/', screen: '0x0' },
+    });
+    expect(await res2.json()).toEqual({ beep: 'boop' });
+    expect(saveEventMock).not.toHaveBeenCalled();
+  });
+
   test('saves referrer domain for a lookalike domain that only shares a prefix', async () => {
     await callPOST({
       type: 'event',

@@ -18,7 +18,12 @@ export function WebsiteExpandedView({
   const {
     query: { view },
   } = useNavigation();
-  const title = view === 'fullPath' ? t(labels.url) : t(labels[view]);
+  const title =
+    view === 'fullPath'
+      ? t(labels.url)
+      : view === 'source'
+        ? t(labels.allSources)
+        : t(labels[view]);
 
   return (
     <Column height="100%" overflow="hidden" gap>

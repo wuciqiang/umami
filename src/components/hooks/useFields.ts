@@ -32,6 +32,12 @@ export function useFields() {
       group: 'url',
     },
     {
+      name: 'source',
+      filterLabel: t(labels.allSources),
+      label: t(labels.allSources),
+      group: 'sources',
+    },
+    {
       name: 'referrer',
       filterLabel: t(labels.referrer),
       label: t(labels.referrer),
