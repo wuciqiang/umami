@@ -6,6 +6,8 @@ import {
   isAutomatedClient,
   isIgnoredReferrerDomain,
   isSuspectBotScreen,
+  toClickHouseSourceExpr,
+  toPostgresSourceExpr,
 } from './bots';
 
 describe('bots detection & filter helpers', () => {
@@ -59,5 +61,18 @@ describe('bots detection & filter helpers', () => {
     }
     expect(pg).toContain('between 900 and 1500');
     expect(ch).toContain('between 900 and 1500');
+  });
+
+  test('source domain expressions use exact/subdomain boundary matching so t.co never hijacks tencent.com or x.com never hijacks v2ex.com', () => {
+    const pg = toPostgresSourceExpr();
+    const ch = toClickHouseSourceExpr();
+    expect(pg).not.toContain("ilike '%t.co%'");
+    expect(pg).not.toContain("ilike '%x.com%'");
+    expect(pg).toContain("= 't.co'");
+    expect(pg).toContain("like '%.t.co'");
+    expect(pg).toContain("= 'x.com'");
+    expect(pg).toContain("like '%.x.com'");
+    expect(ch).toContain("= 't.co'");
+    expect(ch).toContain("endsWith(");
   });
 });

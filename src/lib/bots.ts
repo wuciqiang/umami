@@ -115,6 +115,22 @@ function escapeSqlLiteral(val: string): string {
   return val.replace(/'/g, "''");
 }
 
+function buildPostgresDomainMatch(cleanRef: string, pattern: string): string {
+  const lit = escapeSqlLiteral(pattern.toLowerCase());
+  if (lit.endsWith('.')) {
+    return `${cleanRef} like '${lit}%' or ${cleanRef} like '%.${lit}%'`;
+  }
+  return `${cleanRef} = '${lit}' or ${cleanRef} like '%.${lit}'`;
+}
+
+function buildClickHouseDomainMatch(cleanRef: string, pattern: string): string {
+  const lit = escapeSqlLiteral(pattern.toLowerCase());
+  if (lit.endsWith('.')) {
+    return `startsWith(${cleanRef}, '${lit}') or position(${cleanRef}, '.${lit}') > 0`;
+  }
+  return `${cleanRef} = '${lit}' or endsWith(${cleanRef}, '.${lit}')`;
+}
+
 /**
  * Normalizes a pageview's referrer_domain into a Plausible-style source key in Postgres:
  * - Empty, self-referral, or payment/OAuth transit domains -> '__direct__'
@@ -127,16 +143,13 @@ export function toPostgresSourceExpr(
 ): string {
   const cleanRef = `lower(regexp_replace(coalesce(${referrerCol}, ''), '^www\\.', ''))`;
   const cleanHost = `lower(regexp_replace(coalesce(${hostnameCol}, ''), '^www\\.', ''))`;
-  const ignoredChecks = IGNORED_REFERRER_DOMAINS.map(d => {
-    const lit = escapeSqlLiteral(d);
-    return `${cleanRef} = '${lit}' or ${cleanRef} like '%.${lit}'`;
-  }).join(' or ');
+  const ignoredChecks = IGNORED_REFERRER_DOMAINS.map(d => buildPostgresDomainMatch(cleanRef, d)).join(
+    ' or ',
+  );
 
   const groupCases = GROUPED_DOMAINS.map(group => {
     const matches = Array.isArray(group.match) ? group.match : [group.match];
-    const cond = matches
-      .map(m => `${cleanRef} ilike '%${escapeSqlLiteral(m)}%'`)
-      .join(' or ');
+    const cond = matches.map(m => buildPostgresDomainMatch(cleanRef, m)).join(' or ');
     return `when ${cond} then '${escapeSqlLiteral(group.domain)}'`;
   }).join('\n  ');
 
@@ -156,16 +169,18 @@ export function toClickHouseSourceExpr(
 ): string {
   const cleanRef = `lower(replaceRegexpOne(coalesce(${referrerCol}, ''), '^www\\\\.', ''))`;
   const cleanHost = `lower(replaceRegexpOne(coalesce(${hostnameCol}, ''), '^www\\\\.', ''))`;
-  const ignoredArr = IGNORED_REFERRER_DOMAINS.map(d => `'${escapeSqlLiteral(d)}'`).join(', ');
+  const ignoredChecks = IGNORED_REFERRER_DOMAINS.map(d =>
+    buildClickHouseDomainMatch(cleanRef, d),
+  ).join(' or ');
 
   const groupCases = GROUPED_DOMAINS.map(group => {
     const matches = Array.isArray(group.match) ? group.match : [group.match];
-    const arr = matches.map(m => `'${escapeSqlLiteral(m)}'`).join(', ');
-    return `when multiSearchAny(${cleanRef}, [${arr}]) != 0 then '${escapeSqlLiteral(group.domain)}'`;
+    const cond = matches.map(m => buildClickHouseDomainMatch(cleanRef, m)).join(' or ');
+    return `when ${cond} then '${escapeSqlLiteral(group.domain)}'`;
   }).join('\n  ');
 
   return `case
-  when ${cleanRef} = '' or (${cleanHost} != '' and ${cleanRef} = ${cleanHost}) or multiSearchAny(${cleanRef}, [${ignoredArr}]) != 0 then '${DIRECT_SOURCE}'
+  when ${cleanRef} = '' or (${cleanHost} != '' and ${cleanRef} = ${cleanHost}) or (${ignoredChecks}) then '${DIRECT_SOURCE}'
   ${groupCases}
   else ${cleanRef}
 end`;
