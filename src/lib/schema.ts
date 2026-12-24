@@ -13,6 +13,26 @@ export const unitParam = z.string().refine(value => UNIT_TYPES.includes(value), 
   message: 'Invalid unit',
 });
 
+export const compareParam = z.string().refine(
+  value => {
+    if (value === 'prev' || value === 'yoy') {
+      return true;
+    }
+
+    const match = /^range:(\d+):(\d+)$/.exec(value);
+    if (!match) {
+      return false;
+    }
+
+    const start = Number(match[1]);
+    const end = Number(match[2]);
+    return Number.isFinite(start) && Number.isFinite(end) && start <= end;
+  },
+  {
+    message: 'Invalid compare parameter',
+  },
+);
+
 export const dateRangeParams = {
   startAt: z.coerce.number().optional(),
   endAt: z.coerce.number().optional(),
@@ -20,7 +40,7 @@ export const dateRangeParams = {
   endDate: z.coerce.date().optional(),
   timezone: timezoneParam.optional(),
   unit: unitParam.optional(),
-  compare: z.enum(['prev', 'yoy']).optional(),
+  compare: compareParam.optional(),
 };
 
 export function withDateRange<T extends z.ZodRawShape>(shape?: T) {
@@ -266,7 +286,7 @@ export const revenueReportSchema = z.object({
     unit: unitParam.optional(),
     timezone: timezoneParam.optional(),
     currency: z.string(),
-    compare: z.enum(['prev', 'yoy']).optional(),
+    compare: compareParam.optional(),
   }),
 });
 

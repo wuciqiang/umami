@@ -14845,7 +14845,7 @@ export interface operations {
         /** @description ID of a saved cohort used to filter visitors. */
         cohort?: string;
         /** @description Comparison period: prev for the previous period or yoy for the same period last year. */
-        compare?: 'prev' | 'yoy';
+        compare?: string;
         /** @description Country code of the visitor. */
         country?: string;
         /** @description Device category used by the visitor. */
@@ -17320,7 +17320,7 @@ export interface operations {
         /** @description ID of a saved cohort used to filter visitors. */
         cohort?: string;
         /** @description Comparison period: prev for the previous period or yoy for the same period last year. */
-        compare?: 'prev' | 'yoy';
+        compare?: string;
         /** @description Country code of the visitor. */
         country?: string;
         /** @description Device category used by the visitor. */
@@ -17599,7 +17599,7 @@ export interface operations {
         /** @description ID of a saved cohort used to filter visitors. */
         cohort?: string;
         /** @description Comparison period: prev for the previous period or yoy for the same period last year. */
-        compare?: 'prev' | 'yoy';
+        compare?: string;
         /** @description Country code of the visitor. */
         country?: string;
         /** @description Device category used by the visitor. */
@@ -21162,7 +21162,7 @@ export interface operations {
         /** @description ID of a saved cohort used to filter visitors. */
         cohort?: string;
         /** @description Comparison period: prev for the previous period or yoy for the same period last year. */
-        compare?: 'prev' | 'yoy';
+        compare?: string;
         /** @description Country code of the visitor. */
         country?: string;
         /** @description Device category used by the visitor. */
@@ -22238,7 +22238,7 @@ export interface operations {
         /** @description ID of a saved cohort used to filter visitors. */
         cohort?: string;
         /** @description Comparison period: prev for the previous period or yoy for the same period last year. */
-        compare?: 'prev' | 'yoy';
+        compare?: string;
         /** @description Country code of the visitor. */
         country?: string;
         /** @description Device category used by the visitor. */

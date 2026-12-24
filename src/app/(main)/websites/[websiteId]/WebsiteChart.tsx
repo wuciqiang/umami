@@ -5,6 +5,7 @@ import { LoadingPanel } from '@/components/common/LoadingPanel';
 import {
   useDateParameters,
   useDateRange,
+  useLocale,
   useNavigation,
   useTimezone,
   useWebsiteAnnotationsQuery,
@@ -12,19 +13,8 @@ import {
 import { useWebsitePageviewsQuery } from '@/components/hooks/queries/useWebsitePageviewsQuery';
 import { type ChartVariant, PageviewsChart } from '@/components/metrics/PageviewsChart';
 import { type AnnotationRange, getAnnotationDateRangeValue } from '@/lib/annotations';
-import { DATE_FUNCTIONS } from '@/lib/date';
+import { alignCompareSeries, DATE_FUNCTIONS } from '@/lib/date';
 import type { WebsiteMetricKey } from './WebsiteMetricsBar';
-
-function mapCompareSeries(
-  base: Array<{ x: string; y: number }> = [],
-  prev: Array<{ x: string; y: number }> = [],
-) {
-  return base.map(({ x }, i) => ({
-    x,
-    y: prev[i]?.y,
-    d: prev[i]?.x,
-  }));
-}
 
 export function WebsiteChart({
   websiteId,
@@ -46,8 +36,11 @@ export function WebsiteChart({
   overlayViews?: boolean;
 }) {
   const { timezone, localFromUtc, localToUtc } = useTimezone();
+  const { dateLocale } = useLocale();
   const { dateRange, dateCompare } = useDateRange({ timezone: timezone });
   const { startDate, endDate, unit, value } = dateRange;
+  const compareStartDate = compareMode ? dateCompare?.startDate : undefined;
+  const compareEndDate = compareMode ? dateCompare?.endDate : undefined;
   const { startAt, endAt } = useDateParameters();
   const { router, updateParams } = useNavigation();
   const { data: annotationData } = useWebsiteAnnotationsQuery(
@@ -68,31 +61,43 @@ export function WebsiteChart({
       return { pageviews: [], sessions: [] };
     }
 
+    const align = (prevSeries?: Array<{ x: string; y: number }>) =>
+      compareStartDate && compareEndDate
+        ? alignCompareSeries(
+            prevSeries || [],
+            startDate,
+            endDate,
+            compareStartDate,
+            compareEndDate,
+            unit,
+            dateLocale,
+          )
+        : [];
+
     return {
       pageviews,
       sessions,
       series,
-      ...(compare && {
-        compare: {
-          pageviews: mapCompareSeries(pageviews, compare.pageviews),
-          sessions: mapCompareSeries(sessions, compare.sessions),
-          ...(series &&
-            compare.series && {
-              series: {
-                visitors: mapCompareSeries(series.visitors, compare.series.visitors),
-                visits: mapCompareSeries(series.visits, compare.series.visits),
-                pageviews: mapCompareSeries(series.pageviews, compare.series.pageviews),
-                bounceRate: mapCompareSeries(series.bounceRate, compare.series.bounceRate),
-                visitDuration: mapCompareSeries(
-                  series.visitDuration,
-                  compare.series.visitDuration,
-                ),
-              },
-            }),
-        },
-      }),
+      ...(compare &&
+        compareStartDate &&
+        compareEndDate && {
+          compare: {
+            pageviews: align(compare.pageviews),
+            sessions: align(compare.sessions),
+            ...(series &&
+              compare.series && {
+                series: {
+                  visitors: align(compare.series.visitors),
+                  visits: align(compare.series.visits),
+                  pageviews: align(compare.series.pageviews),
+                  bounceRate: align(compare.series.bounceRate),
+                  visitDuration: align(compare.series.visitDuration),
+                },
+              }),
+          },
+        }),
     };
-  }, [data, startDate, endDate, unit]);
+  }, [compareEndDate, compareStartDate, data, dateLocale, endDate, pageviews, series, sessions, startDate, unit]);
 
   const annotations = useMemo<ChartAnnotation[]>(() => {
     const isSubDayUnit = unit === 'hour' || unit === 'minute';
@@ -159,10 +164,12 @@ export function WebsiteChart({
   return (
     <LoadingPanel data={data} isFetching={isFetching} isLoading={isLoading} error={error}>
       <PageviewsChart
-        key={`${value}-${chartType}-${activeMetric}-${overlayViews ? 'ov' : 'single'}`}
+        key={`${value}-${dateCompare?.compare || ''}-${chartType}-${activeMetric}-${overlayViews ? 'ov' : 'single'}`}
         data={chartData}
         minDate={startDate}
         maxDate={endDate}
+        compareStartDate={compareStartDate}
+        compareEndDate={compareEndDate}
         unit={unit}
         chartType={chartType}
         activeMetric={activeMetric}

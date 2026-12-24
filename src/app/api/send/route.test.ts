@@ -985,3 +985,98 @@ describe('error handling', () => {
     consoleLog.mockRestore();
   });
 });
+
+describe('social & in-app browser attribution fallback', () => {
+  test('recovers Instagram source from in-app browser UA when referrer is missing', async () => {
+    getClientInfoMock.mockResolvedValue({
+      ...defaultClientInfo,
+      userAgent:
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 Mobile/21E219 Instagram 324.0.0.15.96',
+    });
+
+    await callPOST({
+      type: 'event',
+      payload: {
+        website: WEBSITE_ID,
+        hostname: 'example.com',
+        url: '/?fbclid=IwAR0123',
+        referrer: '',
+      },
+    });
+
+    expect(saveEventMock).toHaveBeenCalledTimes(1);
+    expect(saveEventMock.mock.calls[0][0].referrerDomain).toBe('instagram.com');
+  });
+
+  test('does not backfill UA source on internal self-referral navigation', async () => {
+    getClientInfoMock.mockResolvedValue({
+      ...defaultClientInfo,
+      userAgent:
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 Mobile/21E219 Instagram 324.0.0.15.96',
+    });
+
+    await callPOST({
+      type: 'event',
+      payload: {
+        website: WEBSITE_ID,
+        hostname: 'example.com',
+        url: '/pricing',
+        referrer: 'https://example.com/',
+      },
+    });
+
+    expect(saveEventMock).toHaveBeenCalledTimes(1);
+    expect(saveEventMock.mock.calls[0][0].referrerDomain).toBeUndefined();
+  });
+
+  test('preserves explicit external referrer over in-app browser UA', async () => {
+    getClientInfoMock.mockResolvedValue({
+      ...defaultClientInfo,
+      userAgent:
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 Mobile/21E219 MicroMessenger/8.0.47',
+    });
+
+    await callPOST({
+      type: 'event',
+      payload: {
+        website: WEBSITE_ID,
+        hostname: 'example.com',
+        url: '/',
+        referrer: 'https://news.ycombinator.com/item?id=123',
+      },
+    });
+
+    expect(saveEventMock).toHaveBeenCalledTimes(1);
+    expect(saveEventMock.mock.calls[0][0].referrerDomain).toBe('news.ycombinator.com');
+  });
+
+  test('normalizes android-app:// package referrers to canonical social domains', async () => {
+    await callPOST({
+      type: 'event',
+      payload: {
+        website: WEBSITE_ID,
+        hostname: 'example.com',
+        url: '/',
+        referrer: 'android-app://com.zhiliaoapp.musically/',
+      },
+    });
+
+    expect(saveEventMock).toHaveBeenCalledTimes(1);
+    expect(saveEventMock.mock.calls[0][0].referrerDomain).toBe('tiktok.com');
+  });
+
+  test('recovers social source from click ID when link opens in external browser', async () => {
+    await callPOST({
+      type: 'event',
+      payload: {
+        website: WEBSITE_ID,
+        hostname: 'example.com',
+        url: '/?ttclid=E_C_P_999',
+        referrer: '',
+      },
+    });
+
+    expect(saveEventMock).toHaveBeenCalledTimes(1);
+    expect(saveEventMock.mock.calls[0][0].referrerDomain).toBe('tiktok.com');
+  });
+});

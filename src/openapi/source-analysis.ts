@@ -298,7 +298,7 @@ const knownFragments: Record<string, Schema> = {
       endDate: { type: 'string', format: 'date-time' },
       timezone: stringSchema(),
       unit: stringSchema(),
-      compare: { type: 'string', enum: ['prev', 'yoy'] },
+      compare: stringSchema(),
     },
     [],
   ),

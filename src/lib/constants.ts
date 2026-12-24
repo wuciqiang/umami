@@ -25,7 +25,7 @@ export const PIXELS_URL = `${globalThis?.location?.origin}/p`;
 export const DEFAULT_LOCALE = 'en-US';
 export const DEFAULT_THEME = 'light';
 export const DEFAULT_ANIMATION_DURATION = 300;
-export const DEFAULT_DATE_RANGE_VALUE = '24hour';
+export const DEFAULT_DATE_RANGE_VALUE = '0day';
 export const DEFAULT_WEBSITE_LIMIT = 10;
 export const DEFAULT_RESET_DATE = '2000-01-01';
 export const DEFAULT_PAGE_SIZE = 20;
@@ -335,21 +335,37 @@ export const BROWSERS = {
 } as const;
 
 export const SOCIAL_DOMAINS = [
+  'bilibili.com',
   'bsky.app',
+  'discord.com',
+  'douyin.com',
   'facebook.com',
   'fb.com',
   'ig.com',
   'instagram.com',
+  'kakaotalk.com',
+  'line.me',
   'linkedin.',
   'news.ycombinator.com',
   'pinterest.',
+  'qq.com',
+  'quora.com',
   'reddit.',
   'snapchat.',
   't.co',
+  't.me',
+  'telegram.org',
   'threads.net',
   'tiktok.',
   'twitter.com',
+  'viber.com',
+  'wechat.com',
+  'weibo.com',
+  'weixin.qq.com',
+  'whatsapp.com',
   'x.com',
+  'xiaohongshu.com',
+  'zhihu.com',
 ];
 
 export const SEARCH_DOMAINS = [
@@ -455,14 +471,18 @@ export const PAID_AD_PARAMS = [
 
 export const GROUPED_DOMAINS = [
   { name: 'Baidu', domain: 'baidu.com', match: 'baidu.' },
+  { name: 'Bilibili', domain: 'bilibili.com', match: ['bilibili.com', 'b23.tv'] },
   { name: 'Bing', domain: 'bing.com', match: 'bing.' },
+  { name: 'Bluesky', domain: 'bsky.app', match: 'bsky.app' },
   { name: 'Brave', domain: 'brave.com', match: 'brave.' },
   { name: 'ChatGPT', domain: 'chatgpt.com', match: ['chatgpt.', 'chat.openai.com', 'openai.com'] },
   { name: 'Claude', domain: 'claude.ai', match: 'claude.ai' },
   { name: 'DeepSeek', domain: 'chat.deepseek.com', match: 'deepseek.com' },
+  { name: 'Discord', domain: 'discord.com', match: ['discord.com', 'discord.gg'] },
   { name: 'Doubao', domain: 'doubao.com', match: 'doubao.com' },
+  { name: 'Douyin', domain: 'douyin.com', match: ['douyin.com', 'iesdouyin.com'] },
   { name: 'DuckDuckGo', domain: 'duckduckgo.com', match: 'duckduckgo.' },
-  { name: 'Facebook', domain: 'facebook.com', match: ['facebook.', 'fb.com'] },
+  { name: 'Facebook', domain: 'facebook.com', match: ['facebook.', 'fb.com', 'fb.me', 'messenger.com'] },
   { name: 'Gemini', domain: 'gemini.google.com', match: 'gemini.google.com' },
   { name: 'GitHub', domain: 'github.com', match: 'github.' },
   {
@@ -472,21 +492,33 @@ export const GROUPED_DOMAINS = [
   },
   { name: 'Grok', domain: 'grok.com', match: 'grok.com' },
   { name: 'Hacker News', domain: 'news.ycombinator.com', match: 'news.ycombinator.com' },
-  { name: 'Instagram', domain: 'instagram.com', match: ['instagram.', 'ig.com'] },
+  { name: 'Instagram', domain: 'instagram.com', match: ['instagram.', 'ig.com', 'instagr.am'] },
   { name: 'itch.io', domain: 'itch.io', match: 'itch.io' },
+  { name: 'KakaoTalk', domain: 'kakaotalk.com', match: ['kakaotalk.com', 'kakao.com'] },
   { name: 'Kimi', domain: 'kimi.com', match: ['kimi.com', 'kimi.moonshot.cn'] },
-  { name: 'LinkedIn', domain: 'linkedin.com', match: 'linkedin.' },
+  { name: 'LINE', domain: 'line.me', match: ['line.me', 'liff.line.me'] },
+  { name: 'LinkedIn', domain: 'linkedin.com', match: ['linkedin.', 'lnkd.in'] },
   { name: 'Perplexity', domain: 'perplexity.ai', match: 'perplexity.ai' },
-  { name: 'Pinterest', domain: 'pinterest.com', match: 'pinterest.' },
+  { name: 'Pinterest', domain: 'pinterest.com', match: ['pinterest.', 'pin.it'] },
   { name: 'Product Hunt', domain: 'producthunt.com', match: 'producthunt.com' },
-  { name: 'Reddit', domain: 'reddit.com', match: 'reddit.' },
+  { name: 'Quora', domain: 'quora.com', match: 'quora.com' },
+  { name: 'Reddit', domain: 'reddit.com', match: ['reddit.', 'redd.it'] },
   { name: 'Snapchat', domain: 'snapchat.com', match: 'snapchat.' },
+  { name: 'Telegram', domain: 't.me', match: ['t.me', 'telegram.org', 'telegram.me'] },
+  { name: 'Threads', domain: 'threads.net', match: ['threads.net', 'threads.com'] },
+  { name: 'TikTok', domain: 'tiktok.com', match: ['tiktok.', 'musical.ly', 'tiktokv.com'] },
   { name: 'Twitter / X', domain: 'twitter.com', match: ['twitter.', 't.co', 'x.com'] },
   { name: 'V2EX', domain: 'v2ex.com', match: 'v2ex.com' },
+  { name: 'WeChat', domain: 'weixin.qq.com', match: ['weixin.qq.com', 'wechat.com', 'servicewechat.com'] },
+  { name: 'QQ', domain: 'qq.com', match: ['qq.com', 'qzone.qq.com'] },
+  { name: 'Weibo', domain: 'weibo.com', match: ['weibo.com', 'weibo.cn', 't.cn'] },
+  { name: 'WhatsApp', domain: 'whatsapp.com', match: ['whatsapp.com', 'wa.me'] },
+  { name: 'Xiaohongshu', domain: 'xiaohongshu.com', match: ['xiaohongshu.com', 'xhslink.com'] },
   { name: 'Yahoo', domain: 'yahoo.com', match: 'yahoo.' },
   { name: 'Yandex', domain: 'yandex.ru', match: 'yandex.' },
   { name: 'YouTube', domain: 'youtube.com', match: ['youtube.', 'youtu.be'] },
   { name: 'Yuanbao', domain: 'yuanbao.tencent.com', match: 'yuanbao.tencent.com' },
+  { name: 'Zhihu', domain: 'zhihu.com', match: ['zhihu.com', 'zhuanlan.zhihu.com'] },
 ];
 
 export const MAP_FILE = '/datamaps.world.json';

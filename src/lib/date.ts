@@ -170,7 +170,25 @@ export function parseDateRange(
   const date = new Date();
   const now = timezone ? toZonedTime(date, timezone) : date;
   const dateLocale = getDateLocale(locale);
-  const { num = 1, unit } = parseDateValue(value);
+
+  if (value === 'yesterday') {
+    const yesterday = subDays(now, 1);
+
+    return {
+      startDate: startOfDay(yesterday),
+      endDate: endOfDay(yesterday),
+      unit: unitValue || 'hour',
+      offset: 0,
+      num: 1,
+      value,
+    };
+  }
+
+  const parsed = parseDateValue(value);
+  if (!parsed) {
+    return null;
+  }
+  const { num = 1, unit } = parsed;
 
   switch (unit) {
     case 'hour':
@@ -233,6 +251,15 @@ export function getOffsetDateRange(dateRange: DateRange, offset: number) {
   const change = num * offset;
   const { add } = DATE_FUNCTIONS[unit];
   const { unit: originalUnit } = parseDateValue(value) || {};
+
+  if (value === 'yesterday') {
+    return {
+      ...dateRange,
+      offset,
+      startDate: addDays(startDate, change),
+      endDate: addDays(endDate, change),
+    };
+  }
 
   switch (originalUnit) {
     case 'day':
@@ -313,6 +340,28 @@ export function minDate(...args: any[]) {
   return min(args.filter(n => isDate(n)));
 }
 
+export function parseCompareRange(compare?: string): { startDate: Date; endDate: Date } | null {
+  if (typeof compare !== 'string') {
+    return null;
+  }
+
+  const match = /^range:(\d+):(\d+)$/.exec(compare);
+  if (!match) {
+    return null;
+  }
+
+  const startMs = Number(match[1]);
+  const endMs = Number(match[2]);
+  if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || startMs > endMs) {
+    return null;
+  }
+
+  return {
+    startDate: new Date(startMs),
+    endDate: new Date(endMs),
+  };
+}
+
 export function getCompareDate(compare: string, startDate: Date, endDate: Date) {
   if (compare === 'yoy') {
     return { compare, startDate: subYears(startDate, 1), endDate: subYears(endDate, 1) };
@@ -322,6 +371,11 @@ export function getCompareDate(compare: string, startDate: Date, endDate: Date) 
     const diff = differenceInMinutes(endDate, startDate);
 
     return { compare, startDate: subMinutes(startDate, diff), endDate: subMinutes(endDate, diff) };
+  }
+
+  const customRange = parseCompareRange(compare);
+  if (customRange) {
+    return { compare, ...customRange };
   }
 
   return {};
@@ -388,6 +442,35 @@ export function generateTimeSeries(
     const { x, y, d } = lookup.get(t) || {};
 
     return { x: t, d: d ?? x, y: y ?? null };
+  });
+}
+
+export function alignCompareSeries(
+  compareData: { x: string; y: number }[],
+  baseStartDate: Date,
+  baseEndDate: Date,
+  compareStartDate: Date,
+  compareEndDate: Date,
+  unit: string,
+  locale: string,
+) {
+  const baseSeries = generateTimeSeries([], baseStartDate, baseEndDate, unit, locale);
+  const compareSeries = generateTimeSeries(
+    compareData || [],
+    compareStartDate,
+    compareEndDate,
+    unit,
+    locale,
+  );
+
+  return baseSeries.map((basePoint, index) => {
+    const comparePoint = compareSeries[index];
+
+    return {
+      x: basePoint.x,
+      d: comparePoint?.d ?? comparePoint?.x,
+      y: comparePoint?.y ?? null,
+    };
   });
 }
 

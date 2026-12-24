@@ -29,6 +29,11 @@ export function CompareTables({ websiteId }: { websiteId: string }) {
 
   const items = [
     {
+      id: 'source',
+      label: t(labels.sources),
+      path: renderPath('source'),
+    },
+    {
       id: 'path',
       label: t(labels.path),
       path: renderPath('path'),
@@ -132,6 +137,9 @@ export function CompareTables({ websiteId }: { websiteId: string }) {
 
   const renderChange = ({ label, count }) => {
     const prev = data.find(d => d.x === label)?.y;
+    if (!prev) {
+      return null;
+    }
     const value = count - prev;
     const change = Math.abs(((count - prev) / prev) * 100);
 

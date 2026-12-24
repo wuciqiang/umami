@@ -7,9 +7,11 @@ import { getItem } from '@/lib/storage';
 
 export function useDateRange(options: { ignoreOffset?: boolean; timezone?: string } = {}) {
   const {
-    query: { date = '', unit = '', offset = 0, compare = 'prev' },
+    query: { date = '', unit = '', offset = 0, compare: rawCompare },
   } = useNavigation();
   const { locale } = useLocale();
+  const compare = rawCompare || 'prev';
+  const hasCompare = Boolean(rawCompare);
   const dateRange = useMemo(() => {
     const dateRangeObject = parseDateRange(
       date || getItem(DATE_RANGE_CONFIG) || DEFAULT_DATE_RANGE_VALUE,
@@ -23,13 +25,18 @@ export function useDateRange(options: { ignoreOffset?: boolean; timezone?: strin
       : dateRangeObject;
   }, [date, unit, offset, options]);
 
-  const dateCompare = getCompareDate(compare, dateRange.startDate, dateRange.endDate);
+  const parsedCompare = getCompareDate(compare, dateRange.startDate, dateRange.endDate);
+  const dateCompare =
+    parsedCompare.startDate && parsedCompare.endDate
+      ? parsedCompare
+      : getCompareDate('prev', dateRange.startDate, dateRange.endDate);
 
   return {
     date,
     unit,
     offset,
     compare,
+    hasCompare,
     isAllTime: date.endsWith(`:all`),
     isCustomRange: date.startsWith('range:'),
     dateRange,

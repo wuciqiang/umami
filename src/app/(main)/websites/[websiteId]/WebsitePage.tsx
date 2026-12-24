@@ -3,7 +3,7 @@ import { Column, Row } from '@umami/react-zen';
 import { useEffect, useState } from 'react';
 import { ExpandedViewModal } from '@/app/(main)/websites/[websiteId]/ExpandedViewModal';
 import { Panel } from '@/components/common/Panel';
-import { useMessages } from '@/components/hooks';
+import { useDateRange, useMessages } from '@/components/hooks';
 import { DialogButton } from '@/components/input/DialogButton';
 import { UnitFilter } from '@/components/input/UnitFilter';
 import type { ChartVariant } from '@/components/metrics/PageviewsChart';
@@ -20,6 +20,7 @@ const OVERLAY_VIEWS_KEY = 'umami.overlay-views';
 
 export function WebsitePage({ websiteId }: { websiteId: string }) {
   const { t, labels } = useMessages();
+  const { hasCompare } = useDateRange();
   const [annotationRange, setAnnotationRange] = useState<AnnotationRange | null>(null);
   const [activeMetric, setActiveMetric] = useState<WebsiteMetricKey>('visitors');
   const [chartType, setChartType] = useState<ChartVariant>('line');
@@ -63,9 +64,14 @@ export function WebsitePage({ websiteId }: { websiteId: string }) {
 
   return (
     <Column gap>
-      <WebsiteControls websiteId={websiteId} allowBounceFilter={true} />
+      <WebsiteControls
+        websiteId={websiteId}
+        allowBounceFilter={true}
+        allowCompareToggle={true}
+      />
       <WebsiteMetricsBar
         websiteId={websiteId}
+        compareMode={hasCompare}
         showChange={true}
         activeMetric={activeMetric}
         onMetricSelect={setActiveMetric}
@@ -174,6 +180,7 @@ export function WebsitePage({ websiteId }: { websiteId: string }) {
         </Row>
         <WebsiteChart
           websiteId={websiteId}
+          compareMode={hasCompare}
           chartType={chartType}
           activeMetric={activeMetric}
           overlayViews={overlayViews}

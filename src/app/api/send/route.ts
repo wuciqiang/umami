@@ -12,7 +12,8 @@ import { fetchWebsite } from '@/lib/load';
 import { parseRequest } from '@/lib/request';
 import { badRequest, forbidden, json, serverError } from '@/lib/response';
 import { anyObjectParam, urlOrPathParam } from '@/lib/schema';
-import { getLlmUtmDomain, safeDecodeURI, safeDecodeURIComponent } from '@/lib/url';
+import { inferFallbackReferrerDomain, normalizeAndroidAppReferrer } from '@/lib/attribution';
+import { safeDecodeURI, safeDecodeURIComponent } from '@/lib/url';
 import { createSession, saveEvent, saveSessionData, saveSessionLink, updateSession } from '@/queries/sql';
 
 interface Cache {
@@ -247,7 +248,7 @@ export async function POST(request: Request) {
 
         referrerPath = referrerUrl.pathname;
         referrerQuery = referrerUrl.search.substring(1);
-        referrerDomain = referrerUrl.hostname.replace(/^www\./, '');
+        referrerDomain = normalizeAndroidAppReferrer(referrerUrl.hostname.replace(/^www\./, ''));
 
         // Never save the referrer domain for self-referrals or payment/OAuth transit domains
         const isSelfReferral = referrerDomain === eventDomain;
@@ -257,9 +258,14 @@ export async function POST(request: Request) {
         }
       }
 
-      // A visit from an AI assistant without a Referer keeps its source as the referrer domain
-      if (!referrer && utmSource) {
-        referrerDomain = getLlmUtmDomain(utmSource);
+      // Recover attribution when HTTP Referer is missing (social in-app browsers,
+      // AI assistants, or stripped referrers carrying utm_source / click IDs).
+      if (!referrer) {
+        referrerDomain = inferFallbackReferrerDomain({
+          utmSource,
+          userAgent,
+          searchParams: currentUrl.searchParams,
+        });
       }
 
       const eventType = linkId

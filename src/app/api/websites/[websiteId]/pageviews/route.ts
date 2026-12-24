@@ -30,11 +30,11 @@ export async function GET(
   const current = await getWebsiteTimeSeries(websiteId, filters);
 
   if (filters.compare) {
-    const { startDate: compareStartDate, endDate: compareEndDate } = getCompareDate(
-      filters.compare,
-      filters.startDate,
-      filters.endDate,
-    );
+    const compareResult = getCompareDate(filters.compare, filters.startDate, filters.endDate);
+    const { startDate: compareStartDate, endDate: compareEndDate } =
+      compareResult.startDate && compareResult.endDate
+        ? compareResult
+        : getCompareDate('prev', filters.startDate, filters.endDate);
 
     const compare = await getWebsiteTimeSeries(websiteId, {
       ...filters,

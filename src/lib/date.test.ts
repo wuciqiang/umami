@@ -20,6 +20,7 @@ import {
 } from 'date-fns';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
+  alignCompareSeries,
   formatDate,
   generateTimeSeries,
   getAllowedUnits,
@@ -36,6 +37,7 @@ import {
   maxDate,
   minDate,
   normalizeTimezone,
+  parseCompareRange,
   parseDateRange,
   parseDateValue,
 } from './date';
@@ -326,6 +328,78 @@ describe('getCompareDate', () => {
 
   test('returns empty object for unknown compare modes', () => {
     expect(getCompareDate('unknown', startDate, endDate)).toEqual({});
+  });
+
+  test('parses custom range compare values', () => {
+    const customStart = new Date('2026-06-15T00:00:00Z');
+    const customEnd = new Date('2026-06-15T23:59:59Z');
+    const value = getDateRangeValue(customStart, customEnd);
+
+    expect(parseCompareRange(value)).toEqual({
+      startDate: customStart,
+      endDate: customEnd,
+    });
+    expect(getCompareDate(value, startDate, endDate)).toEqual({
+      compare: value,
+      startDate: customStart,
+      endDate: customEnd,
+    });
+    expect(parseCompareRange(`range:${customEnd.getTime()}:${customStart.getTime()}`)).toBeNull();
+    expect(getCompareDate('range:bad:input', startDate, endDate)).toEqual({});
+  });
+});
+
+describe('yesterday preset & compare alignment', () => {
+  test('parses yesterday as the full previous calendar day with hourly buckets', () => {
+    const result = parseDateRange('yesterday');
+    const expectedDay = subDays(NOW, 1);
+
+    expect(result).toEqual({
+      startDate: startOfDay(expectedDay),
+      endDate: endOfDay(expectedDay),
+      unit: 'hour',
+      offset: 0,
+      num: 1,
+      value: 'yesterday',
+    });
+  });
+
+  test('shifts yesterday by full calendar days when stepping with offset', () => {
+    const range = parseDateRange('yesterday');
+    const prevDay = getOffsetDateRange(range, -1);
+    const nextDay = getOffsetDateRange(range, 1);
+
+    expect(prevDay.startDate).toEqual(addDays(range.startDate, -1));
+    expect(prevDay.endDate).toEqual(addDays(range.endDate, -1));
+    expect(nextDay.startDate).toEqual(addDays(range.startDate, 1));
+    expect(nextDay.endDate).toEqual(addDays(range.endDate, 1));
+  });
+
+  test('alignCompareSeries aligns sparse comparison buckets to the base calendar axis without index drift', () => {
+    const baseStart = new Date(2026, 11, 24, 0, 0, 0);
+    const baseEnd = new Date(2026, 11, 24, 3, 59, 59);
+    const cmpStart = new Date(2026, 11, 20, 0, 0, 0);
+    const cmpEnd = new Date(2026, 11, 20, 3, 59, 59);
+
+    const aligned = alignCompareSeries(
+      [
+        { x: '2026-12-20T01:00:00Z', y: 12 },
+        { x: '2026-12-20T03:00:00Z', y: 27 },
+      ],
+      baseStart,
+      baseEnd,
+      cmpStart,
+      cmpEnd,
+      'hour',
+      'en-US',
+    );
+
+    expect(aligned).toEqual([
+      { x: '2026-12-24 00', d: '2026-12-20 00', y: null },
+      { x: '2026-12-24 01', d: '2026-12-20T01:00:00Z', y: 12 },
+      { x: '2026-12-24 02', d: '2026-12-20 02', y: null },
+      { x: '2026-12-24 03', d: '2026-12-20T03:00:00Z', y: 27 },
+    ]);
   });
 });
 

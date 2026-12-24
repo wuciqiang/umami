@@ -5,9 +5,10 @@ import { BarChart, type BarChartProps } from '@/components/charts/BarChart';
 import { LineAreaChart } from '@/components/charts/LineAreaChart';
 import { useLocale, useMessages } from '@/components/hooks';
 import type { WebsiteMetricSeries } from '@/components/hooks/queries/useWebsitePageviewsQuery';
+import { isSameDay } from 'date-fns';
 import { renderDateLabels } from '@/lib/charts';
 import { getThemeColors } from '@/lib/colors';
-import { generateTimeSeries } from '@/lib/date';
+import { formatDate, generateTimeSeries } from '@/lib/date';
 import { formatLongNumber, formatShortTime } from '@/lib/format';
 
 export type ChartVariant = 'line' | 'bar';
@@ -27,6 +28,8 @@ export interface PageviewsChartProps extends BarChartProps {
   chartType?: ChartVariant;
   activeMetric?: WebsiteMetricKey;
   overlayViews?: boolean;
+  compareStartDate?: Date;
+  compareEndDate?: Date;
 }
 
 const PRIMARY_LINE_COLOR = '#2680eb';
@@ -58,12 +61,26 @@ export function PageviewsChart({
   chartType = 'line',
   activeMetric = 'visitors',
   overlayViews = false,
+  compareStartDate,
+  compareEndDate,
   ...props
 }: PageviewsChartProps) {
   const { t, labels } = useMessages();
   const { theme } = useTheme();
   const { locale, dateLocale } = useLocale();
   const { colors } = useMemo(() => getThemeColors(theme), [theme]);
+
+  const comparePeriodLabel = useMemo(() => {
+    if (!compareStartDate || !compareEndDate) {
+      return t(labels.previous);
+    }
+
+    if (isSameDay(compareStartDate, compareEndDate)) {
+      return formatDate(compareStartDate, 'PP', locale);
+    }
+
+    return `${formatDate(compareStartDate, 'PP', locale)} — ${formatDate(compareEndDate, 'PP', locale)}`;
+  }, [compareEndDate, compareStartDate, labels.previous, locale, t]);
 
   const metricMeta = useMemo(() => {
     const map: Record<
@@ -153,16 +170,14 @@ export function PageviewsChart({
     }
 
     if (data.compare) {
+      const rawCompare = metricMeta.getSeries(data.compare);
       datasets.push({
         type: 'line',
-        label: `${metricMeta.label} (${t(labels.previous)})`,
-        data: generateTimeSeries(
-          metricMeta.getSeries(data.compare),
-          minDate,
-          maxDate,
-          unit,
-          dateLocale,
-        ),
+        label: `${metricMeta.label} (${comparePeriodLabel})`,
+        data:
+          rawCompare.length === primaryPoints.length
+            ? rawCompare
+            : generateTimeSeries(rawCompare, minDate, maxDate, unit, dateLocale),
         borderColor: COMPARE_LINE_COLOR,
         backgroundColor: 'transparent',
         borderWidth: 1.75,
@@ -176,7 +191,20 @@ export function PageviewsChart({
       __id: Date.now(),
       datasets,
     };
-  }, [activeMetric, data, dateLocale, labels, maxDate, metricMeta, minDate, overlayViews, t, theme, unit]);
+  }, [
+    activeMetric,
+    comparePeriodLabel,
+    data,
+    dateLocale,
+    labels,
+    maxDate,
+    metricMeta,
+    minDate,
+    overlayViews,
+    t,
+    theme,
+    unit,
+  ]);
 
   const barChartData: any = useMemo(() => {
     if (!data) return;
@@ -205,7 +233,7 @@ export function PageviewsChart({
             ? [
                 {
                   type: 'line',
-                  label: `${metricMeta.label} (${t(labels.previous)})`,
+                  label: `${metricMeta.label} (${comparePeriodLabel})`,
                   data: generateTimeSeries(
                     metricMeta.getSeries(data.compare),
                     minDate,
@@ -251,7 +279,7 @@ export function PageviewsChart({
           ? [
               {
                 type: 'line',
-                label: `${t(labels.views)} (${t(labels.previous)})`,
+                label: `${t(labels.views)} (${comparePeriodLabel})`,
                 data: generateTimeSeries(
                   data.compare.pageviews,
                   minDate,
@@ -266,7 +294,7 @@ export function PageviewsChart({
               },
               {
                 type: 'line',
-                label: `${t(labels.visitors)} (${t(labels.previous)})`,
+                label: `${t(labels.visitors)} (${comparePeriodLabel})`,
                 data: generateTimeSeries(data.compare.sessions, minDate, maxDate, unit, dateLocale),
                 borderWidth: 2,
                 backgroundColor: '#f15bb5',
@@ -277,7 +305,19 @@ export function PageviewsChart({
           : []),
       ],
     };
-  }, [activeMetric, colors, data, dateLocale, labels, maxDate, metricMeta, minDate, t, unit]);
+  }, [
+    activeMetric,
+    colors,
+    comparePeriodLabel,
+    data,
+    dateLocale,
+    labels,
+    maxDate,
+    metricMeta,
+    minDate,
+    t,
+    unit,
+  ]);
 
   const renderXLabel = useCallback(renderDateLabels(unit, locale), [unit, locale]);
 

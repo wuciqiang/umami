@@ -30,8 +30,8 @@ export function DateFilter({
   const options = [
     { label: t(labels.today), value: '0day' },
     {
-      label: t(labels.lastHours, { x: '24' }),
-      value: '24hour',
+      label: t(labels.yesterday),
+      value: 'yesterday',
     },
     {
       label: t(labels.thisWeek),
@@ -92,15 +92,16 @@ export function DateFilter({
     onChange(value.toString());
   };
 
+  const selectedValue = value?.endsWith(':all') ? 'all' : value;
+  const isKnownOption = options.some(option => option.value === selectedValue);
+
   const renderValue = ({ defaultChildren }) => {
-    return value?.startsWith('range') || renderDate ? (
+    return (value?.startsWith('range') || renderDate || !isKnownOption) && startDate && endDate ? (
       <DateDisplay startDate={startDate} endDate={endDate} />
     ) : (
       defaultChildren
     );
   };
-
-  const selectedValue = value.endsWith(':all') ? 'all' : value;
 
   const [side, align] = String(placement).split(' ');
 

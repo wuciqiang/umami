@@ -1,9 +1,22 @@
-import { Button, Icon, ListItem, Row, Select, Text } from '@umami/react-zen';
-import { isAfter } from 'date-fns';
-import { useMemo } from 'react';
+import {
+  Button,
+  Dialog,
+  Icon,
+  ListItem,
+  ListSeparator,
+  Modal,
+  Row,
+  Select,
+  Text,
+} from '@umami/react-zen';
+import { endOfDay, isAfter, startOfDay, subDays } from 'date-fns';
+import { type Key, useMemo, useState } from 'react';
+import { ControlledDialog } from '@/components/common/ControlledDialog';
+import { DateDisplay } from '@/components/common/DateDisplay';
 import { useDateRange, useDateRangeQuery, useMessages, useNavigation } from '@/components/hooks';
-import { ChevronRight } from '@/components/icons';
-import { getDateRangeValue } from '@/lib/date';
+import { ArrowLeftRight, ChevronRight } from '@/components/icons';
+import { DatePickerForm } from '@/components/metrics/DatePickerForm';
+import { getDateRangeValue, getMaxSelectableDate } from '@/lib/date';
 import { DateFilter } from './DateFilter';
 
 export interface WebsiteDateFilterProps {
@@ -12,6 +25,7 @@ export interface WebsiteDateFilterProps {
   showAllTime?: boolean;
   showButtons?: boolean;
   allowCompare?: boolean;
+  allowCompareToggle?: boolean;
 }
 
 export function WebsiteDateFilter({
@@ -19,16 +33,19 @@ export function WebsiteDateFilter({
   showAllTime = true,
   showButtons = true,
   allowCompare,
+  allowCompareToggle,
 }: WebsiteDateFilterProps) {
-  const { dateRange, isAllTime, isCustomRange } = useDateRange();
+  const { dateRange, dateCompare, hasCompare, isAllTime, isCustomRange } = useDateRange();
   const { t, labels } = useMessages();
   const {
     router,
     updateParams,
     query: { compare = 'prev', offset = 0 },
   } = useNavigation();
+  const [showComparePicker, setShowComparePicker] = useState(false);
   const disableForward = isAllTime || isAfter(dateRange.endDate, new Date());
-  const showCompare = allowCompare && !isAllTime;
+  const showCompare = (allowCompare || (allowCompareToggle && hasCompare)) && !isAllTime;
+  const isCustomCompare = typeof compare === 'string' && compare.startsWith('range:');
 
   const websiteDateRange = useDateRangeQuery(websiteId);
   const { startDate, endDate } = websiteDateRange;
@@ -51,18 +68,45 @@ export function WebsiteDateFilter({
   const handleIncrement = increment => {
     router.push(updateParams({ offset: Number(offset) + increment }));
   };
-  const handleSelect = (compare: any) => {
-    router.push(updateParams({ compare }));
+
+  const handleToggleCompare = () => {
+    router.push(updateParams({ compare: hasCompare ? undefined : 'prev' }));
+  };
+
+  const handleSelect = (nextCompare: Key) => {
+    const value = String(nextCompare);
+    if (value === 'custom') {
+      setShowComparePicker(true);
+      return;
+    }
+    if (value === 'yesterday') {
+      const yesterday = subDays(new Date(), 1);
+      router.push(
+        updateParams({
+          compare: getDateRangeValue(startOfDay(yesterday), endOfDay(yesterday)),
+        }),
+      );
+      return;
+    }
+    router.push(updateParams({ compare: value }));
+  };
+
+  const handleComparePickerChange = (value: string) => {
+    setShowComparePicker(false);
+    router.push(updateParams({ compare: value }));
   };
 
   const dateValue = useMemo(() => {
     return offset !== 0
       ? getDateRangeValue(dateRange.startDate, dateRange.endDate)
       : dateRange.value;
-  }, [dateRange]);
+  }, [dateRange, offset]);
+
+  const comparePickerStart = dateCompare?.startDate || startOfDay(subDays(new Date(), 1));
+  const comparePickerEnd = dateCompare?.endDate || endOfDay(subDays(new Date(), 1));
 
   return (
-    <Row wrap="wrap" gap>
+    <Row wrap="wrap" gap alignItems="center">
       {showButtons && !isAllTime && !isCustomRange && (
         <Row gap="1">
           <Button onPress={() => handleIncrement(-1)} variant="outline">
@@ -84,21 +128,59 @@ export function WebsiteDateFilter({
         showAllTime={hasData && showAllTime}
         renderDate={+offset !== 0}
       />
+      {allowCompareToggle && !allowCompare && !isAllTime && (
+        <Button
+          onPress={handleToggleCompare}
+          variant={hasCompare ? 'primary' : 'outline'}
+          aria-pressed={hasCompare}
+        >
+          <Icon size="sm">
+            <ArrowLeftRight />
+          </Icon>
+          <Text>{t(labels.compare)}</Text>
+        </Button>
+      )}
       {showCompare && (
         <Row alignItems="center" gap>
           <Text weight="bold">VS</Text>
-          <Row width="200px">
+          <Row className="min-w-[200px]">
             <Select
               value={compare}
               onChange={handleSelect}
-              buttonProps={{ style: { width: 200 } }}
-              popoverProps={{ style: { width: 200 } }}
+              renderValue={({ defaultChildren }) =>
+                isCustomCompare && dateCompare?.startDate && dateCompare?.endDate ? (
+                  <DateDisplay startDate={dateCompare.startDate} endDate={dateCompare.endDate} />
+                ) : (
+                  defaultChildren
+                )
+              }
+              buttonProps={{ style: { minWidth: 200 } }}
+              popoverProps={{ style: { minWidth: 200 } }}
             >
               <ListItem id="prev">{t(labels.previousPeriod)}</ListItem>
               <ListItem id="yoy">{t(labels.previousYear)}</ListItem>
+              <ListItem id="yesterday">{t(labels.yesterday)}</ListItem>
+              <ListSeparator />
+              <ListItem id="custom">{t(labels.customRange)}</ListItem>
             </Select>
           </Row>
         </Row>
+      )}
+      {showComparePicker && (
+        <ControlledDialog>
+          <Modal isOpen={true}>
+            <Dialog>
+              <DatePickerForm
+                startDate={comparePickerStart}
+                endDate={comparePickerEnd}
+                minDate={new Date(2000, 0, 1)}
+                maxDate={getMaxSelectableDate()}
+                onChange={handleComparePickerChange}
+                onClose={() => setShowComparePicker(false)}
+              />
+            </Dialog>
+          </Modal>
+        </ControlledDialog>
       )}
     </Row>
   );

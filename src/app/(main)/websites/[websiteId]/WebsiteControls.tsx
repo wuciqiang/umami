@@ -16,6 +16,7 @@ export function WebsiteControls({
   allowMonthFilter,
   allowDownload = false,
   allowCompare = false,
+  allowCompareToggle = false,
 }: {
   websiteId?: string;
   allowFilter?: boolean;
@@ -24,6 +25,7 @@ export function WebsiteControls({
   allowMonthFilter?: boolean;
   allowDownload?: boolean;
   allowCompare?: boolean;
+  allowCompareToggle?: boolean;
 }) {
   const share = useShare();
   const showFilter = allowFilter && allowShareFilter(share?.parameters);
@@ -41,7 +43,11 @@ export function WebsiteControls({
         </Row>
         <Row alignItems="center" justifyContent={{ base: 'flex-start', md: 'flex-end' }}>
           {allowDateFilter && (
-            <WebsiteDateFilter websiteId={websiteId} allowCompare={allowCompare} />
+            <WebsiteDateFilter
+              websiteId={websiteId}
+              allowCompare={allowCompare}
+              allowCompareToggle={allowCompareToggle}
+            />
           )}
           {allowDownload && <ExportButton websiteId={websiteId} />}
           {allowMonthFilter && <MonthFilter />}
