@@ -118,19 +118,21 @@ function BarChartComponent({
   const handleTooltip = useCallback(
     ({ tooltip }: { tooltip: any }) => {
       const { opacity, labelColors, dataPoints } = tooltip;
-      const nextTooltip = opacity
-        ? {
-            title: formatDate(
-              parseBackendDate(dataPoints[0].raw?.d || dataPoints[0].raw?.x || dataPoints[0].raw),
-              dateFormats[unit],
-              locale,
-            ),
-            color: labelColors?.[0]?.borderColor || labelColors?.[0]?.backgroundColor,
-            value: currency
-              ? formatLongCurrency(dataPoints[0].raw.y, currency)
-              : `${formatLongNumber(dataPoints[0].raw.y)} ${dataPoints[0].dataset.label}`,
-          }
-        : null;
+      const rawDate = dataPoints?.[0]?.raw?.d || dataPoints?.[0]?.raw?.x || dataPoints?.[0]?.raw;
+      const parsedDate = opacity ? parseBackendDate(rawDate) : null;
+      const nextTooltip =
+        opacity && dataPoints?.length
+          ? {
+              title:
+                parsedDate && !Number.isNaN(parsedDate.getTime())
+                  ? formatDate(parsedDate, dateFormats[unit], locale)
+                  : String(rawDate ?? ''),
+              color: labelColors?.[0]?.borderColor || labelColors?.[0]?.backgroundColor,
+              value: currency
+                ? formatLongCurrency(dataPoints[0].raw.y, currency)
+                : `${formatLongNumber(dataPoints[0].raw.y)} ${dataPoints[0].dataset.label}`,
+            }
+          : null;
 
       setTooltip(prev => {
         if (

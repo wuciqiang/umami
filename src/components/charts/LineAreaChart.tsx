@@ -166,19 +166,24 @@ function LineAreaChartComponent({
       }
 
       const primaryDate = dataPoints[0].raw?.x || dataPoints[0].raw?.d || dataPoints[0].raw;
-      const title = formatDate(parseBackendDate(primaryDate), dateFormats[unit] || 'PPPP', locale);
+      const parsedPrimary = parseBackendDate(primaryDate);
+      const title = Number.isNaN(parsedPrimary.getTime())
+        ? String(primaryDate ?? '')
+        : formatDate(parsedPrimary, dateFormats[unit] || 'PPPP', locale);
       const items: ChartTooltipItem[] = dataPoints.map((dp: any, idx: number) => {
         const val = Number(dp.raw?.y ?? dp.parsed?.y ?? 0);
         const rawLabel = dp.dataset?.label || '';
         const compareDate = dp.raw?.d;
         const hasDifferentDate = Boolean(compareDate && dp.raw?.x && compareDate !== dp.raw.x);
-        const itemLabel = hasDifferentDate
-          ? `${rawLabel.replace(/\s*\([^)]*\)$/, '')} (${formatDate(
-              parseBackendDate(compareDate),
-              dateFormats[unit] || 'PP',
-              locale,
-            )})`
-          : rawLabel;
+        const parsedCompare = hasDifferentDate ? parseBackendDate(compareDate) : null;
+        const itemLabel =
+          hasDifferentDate && parsedCompare && !Number.isNaN(parsedCompare.getTime())
+            ? `${rawLabel.replace(/\s*\([^)]*\)$/, '')} (${formatDate(
+                parsedCompare,
+                dateFormats[unit] || 'PP',
+                locale,
+              )})`
+            : rawLabel;
         return {
           color: labelColors?.[idx]?.borderColor || dp.dataset?.borderColor,
           label: itemLabel,

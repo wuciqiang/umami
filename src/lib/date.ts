@@ -408,9 +408,21 @@ export function formatDate(
 // so they must be read back via UTC getters, not the browser's own zone. Values
 // without a "Z" (e.g. PropertyDateChart's own bucket keys) are read as-is.
 export function parseBackendDate(value: string | number | Date): Date {
-  return typeof value === 'string' && value.endsWith('Z')
-    ? toZonedTime(new Date(value), 'UTC')
-    : new Date(value);
+  if (typeof value === 'string') {
+    if (value.endsWith('Z')) {
+      return toZonedTime(new Date(value), 'UTC');
+    }
+
+    if (/^\d{4}-\d{2}-\d{2} \d{2}$/.test(value)) {
+      return new Date(`${value.replace(' ', 'T')}:00:00`);
+    }
+
+    if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(value)) {
+      return new Date(`${value.replace(' ', 'T')}:00`);
+    }
+  }
+
+  return new Date(value);
 }
 
 export function generateTimeSeries(

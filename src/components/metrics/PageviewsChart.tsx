@@ -209,20 +209,27 @@ export function PageviewsChart({
   const barChartData: any = useMemo(() => {
     if (!data) return;
 
+    const resolveComparePoints = (rawCompare: any[] = [], expectedLength: number) =>
+      rawCompare.length === expectedLength
+        ? rawCompare
+        : generateTimeSeries(rawCompare, minDate, maxDate, unit, dateLocale);
+
     if (activeMetric !== 'visitors' && activeMetric !== 'pageviews') {
+      const primaryBarPoints = generateTimeSeries(
+        metricMeta.getSeries(data),
+        minDate,
+        maxDate,
+        unit,
+        dateLocale,
+      );
+
       return {
         __id: Date.now(),
         datasets: [
           {
             type: 'bar',
             label: metricMeta.label,
-            data: generateTimeSeries(
-              metricMeta.getSeries(data),
-              minDate,
-              maxDate,
-              unit,
-              dateLocale,
-            ),
+            data: primaryBarPoints,
             borderWidth: 1,
             barPercentage: 0.85,
             categoryPercentage: 0.85,
@@ -234,12 +241,9 @@ export function PageviewsChart({
                 {
                   type: 'line',
                   label: `${metricMeta.label} (${comparePeriodLabel})`,
-                  data: generateTimeSeries(
+                  data: resolveComparePoints(
                     metricMeta.getSeries(data.compare),
-                    minDate,
-                    maxDate,
-                    unit,
-                    dateLocale,
+                    primaryBarPoints.length,
                   ),
                   borderWidth: 2,
                   backgroundColor: COMPARE_LINE_COLOR,
@@ -252,13 +256,22 @@ export function PageviewsChart({
       };
     }
 
+    const sessionBarPoints = generateTimeSeries(data.sessions, minDate, maxDate, unit, dateLocale);
+    const pageviewBarPoints = generateTimeSeries(
+      data.pageviews,
+      minDate,
+      maxDate,
+      unit,
+      dateLocale,
+    );
+
     return {
       __id: Date.now(),
       datasets: [
         {
           type: 'bar',
           label: t(labels.visitors),
-          data: generateTimeSeries(data.sessions, minDate, maxDate, unit, dateLocale),
+          data: sessionBarPoints,
           borderWidth: 1,
           barPercentage: 0.9,
           categoryPercentage: 0.9,
@@ -268,7 +281,7 @@ export function PageviewsChart({
         {
           type: 'bar',
           label: t(labels.views),
-          data: generateTimeSeries(data.pageviews, minDate, maxDate, unit, dateLocale),
+          data: pageviewBarPoints,
           barPercentage: 0.9,
           categoryPercentage: 0.9,
           borderWidth: 1,
@@ -280,13 +293,7 @@ export function PageviewsChart({
               {
                 type: 'line',
                 label: `${t(labels.views)} (${comparePeriodLabel})`,
-                data: generateTimeSeries(
-                  data.compare.pageviews,
-                  minDate,
-                  maxDate,
-                  unit,
-                  dateLocale,
-                ),
+                data: resolveComparePoints(data.compare.pageviews, pageviewBarPoints.length),
                 borderWidth: 2,
                 backgroundColor: '#8601B0',
                 borderColor: '#8601B0',
@@ -295,7 +302,7 @@ export function PageviewsChart({
               {
                 type: 'line',
                 label: `${t(labels.visitors)} (${comparePeriodLabel})`,
-                data: generateTimeSeries(data.compare.sessions, minDate, maxDate, unit, dateLocale),
+                data: resolveComparePoints(data.compare.sessions, sessionBarPoints.length),
                 borderWidth: 2,
                 backgroundColor: '#f15bb5',
                 borderColor: '#f15bb5',

@@ -37,6 +37,7 @@ import {
   maxDate,
   minDate,
   normalizeTimezone,
+  parseBackendDate,
   parseCompareRange,
   parseDateRange,
   parseDateValue,
@@ -400,6 +401,17 @@ describe('yesterday preset & compare alignment', () => {
       { x: '2026-12-24 02', d: '2026-12-20 02', y: null },
       { x: '2026-12-24 03', d: '2026-12-20T03:00:00Z', y: 27 },
     ]);
+
+    // Regression: hourly bucket keys ('yyyy-MM-dd HH') must remain safely parseable
+    // by parseBackendDate / generateTimeSeries / chart tooltips without throwing RangeError.
+    for (const point of aligned) {
+      expect(Number.isNaN(parseBackendDate(point.x).getTime())).toBe(false);
+      expect(Number.isNaN(parseBackendDate(point.d).getTime())).toBe(false);
+      expect(() => formatDate(parseBackendDate(point.d), 'p - PP', 'en-US')).not.toThrow();
+    }
+    expect(() =>
+      generateTimeSeries(aligned, baseStart, baseEnd, 'hour', 'en-US'),
+    ).not.toThrow();
   });
 });
 
