@@ -1,3 +1,4 @@
+import { toZonedTime } from 'date-fns-tz';
 import { useMemo } from 'react';
 import { useLocale } from '@/components/hooks/useLocale';
 import { useNavigation } from '@/components/hooks/useNavigation';
@@ -13,23 +14,31 @@ export function useDateRange(options: { ignoreOffset?: boolean; timezone?: strin
   const compare = rawCompare || 'prev';
   const hasCompare = Boolean(rawCompare);
   const dateRange = useMemo(() => {
-    const dateRangeObject = parseDateRange(
+    let dateRangeObject = parseDateRange(
       date || getItem(DATE_RANGE_CONFIG) || DEFAULT_DATE_RANGE_VALUE,
       unit,
       locale,
       options.timezone,
     );
 
+    if (!dateRangeObject) {
+      dateRangeObject = parseDateRange(DEFAULT_DATE_RANGE_VALUE, unit, locale, options.timezone);
+    }
+
     return !options.ignoreOffset && offset
       ? getOffsetDateRange(dateRangeObject, +offset)
       : dateRangeObject;
-  }, [date, unit, offset, options]);
+  }, [date, unit, offset, options, locale]);
 
-  const parsedCompare = getCompareDate(compare, dateRange.startDate, dateRange.endDate);
+  const now = new Date();
+  const zonedNow = options.timezone ? toZonedTime(now, options.timezone) : now;
+  const parsedCompare = getCompareDate(compare, dateRange.startDate, dateRange.endDate, zonedNow);
   const dateCompare =
     parsedCompare.startDate && parsedCompare.endDate
       ? parsedCompare
-      : getCompareDate('prev', dateRange.startDate, dateRange.endDate);
+      : getCompareDate('prev', dateRange.startDate, dateRange.endDate, zonedNow);
+  // In the first hour of a period no whole hour has elapsed, so the comparison window is empty.
+  const hasComparison = !(dateCompare.endDate < dateCompare.startDate);
 
   return {
     date,
@@ -41,5 +50,6 @@ export function useDateRange(options: { ignoreOffset?: boolean; timezone?: strin
     isCustomRange: date.startsWith('range:'),
     dateRange,
     dateCompare,
+    hasComparison,
   };
 }

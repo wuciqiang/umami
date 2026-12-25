@@ -1,6 +1,10 @@
 import type { ReactQueryOptions } from '@/lib/types';
+import {
+  convertCompareParamToUtc,
+  useDateParameters,
+} from '@/components/hooks/useDateParameters';
+import { useTimezone } from '@/components/hooks/useTimezone';
 import { useApi } from '../useApi';
-import { useDateParameters } from '../useDateParameters';
 import { useFilterParameters } from '../useFilterParameters';
 
 export interface TimeSeriesPoint {
@@ -24,6 +28,8 @@ export interface WebsitePageviewsData {
     pageviews: TimeSeriesPoint[];
     sessions: TimeSeriesPoint[];
     series?: WebsiteMetricSeries;
+    startDate?: string;
+    endDate?: string;
   };
 }
 
@@ -32,17 +38,19 @@ export function useWebsitePageviewsQuery(
   options?: ReactQueryOptions<WebsitePageviewsData>,
 ) {
   const { get, useQuery } = useApi();
+  const { toUtc } = useTimezone();
   const { startAt, endAt, unit, timezone } = useDateParameters();
   const queryParams = useFilterParameters();
+  const apiCompare = convertCompareParamToUtc(compare, toUtc);
 
   return useQuery<WebsitePageviewsData>({
     queryKey: [
       'websites:pageviews',
-      { websiteId, compare, startAt, endAt, unit, timezone, ...queryParams },
+      { websiteId, compare: apiCompare, startAt, endAt, unit, timezone, ...queryParams },
     ],
     queryFn: () =>
       get(`/websites/${websiteId}/pageviews`, {
-        compare,
+        compare: apiCompare,
         startAt,
         endAt,
         unit,

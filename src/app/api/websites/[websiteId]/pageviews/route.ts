@@ -30,11 +30,28 @@ export async function GET(
   const current = await getWebsiteTimeSeries(websiteId, filters);
 
   if (filters.compare) {
-    const compareResult = getCompareDate(filters.compare, filters.startDate, filters.endDate);
+    const now = new Date();
+    const compareResult = getCompareDate(
+      filters.compare,
+      filters.startDate,
+      filters.endDate,
+      now,
+      filters.timezone,
+    );
     const { startDate: compareStartDate, endDate: compareEndDate } =
       compareResult.startDate && compareResult.endDate
         ? compareResult
-        : getCompareDate('prev', filters.startDate, filters.endDate);
+        : getCompareDate('prev', filters.startDate, filters.endDate, now, filters.timezone);
+
+    if (compareEndDate < compareStartDate) {
+      return json({
+        pageviews: current.pageviews,
+        sessions: current.sessions,
+        series: current.series,
+        startDate: filters.startDate,
+        endDate: filters.endDate,
+      });
+    }
 
     const compare = await getWebsiteTimeSeries(websiteId, {
       ...filters,

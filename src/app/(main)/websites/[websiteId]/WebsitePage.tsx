@@ -185,6 +185,7 @@ export function WebsitePage({ websiteId }: { websiteId: string }) {
           activeMetric={activeMetric}
           overlayViews={overlayViews}
           showAnnotations
+          allowBarDrill
           onAnnotationMoreClick={setAnnotationRange}
           legendActions={<AnnotationsButton websiteId={websiteId} />}
         />

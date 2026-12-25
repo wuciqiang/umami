@@ -1,19 +1,15 @@
 import { getCompareDate } from '@/lib/date';
 import { getQueryFilters, parseRequest } from '@/lib/request';
 import { json, unauthorized } from '@/lib/response';
-import { filterParams, withDateRange } from '@/lib/schema';
 import { canViewWebsiteSection } from '@/permissions';
 import { getWebsiteStats } from '@/queries/sql';
+import { analyticsQuerySchema } from '../analytics-schema';
 
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ websiteId: string }> },
 ) {
-  const schema = withDateRange({
-    ...filterParams,
-  });
-
-  const { auth, query, error } = await parseRequest(request, schema);
+  const { auth, query, error } = await parseRequest(request, analyticsQuerySchema);
 
   if (error) {
     return error();
@@ -29,21 +25,27 @@ export async function GET(
 
   const data = await getWebsiteStats(websiteId, filters);
 
+  const now = new Date();
   const compareResult = getCompareDate(
     filters.compare ?? 'prev',
     filters.startDate,
     filters.endDate,
+    now,
+    filters.timezone,
   );
   const { startDate, endDate } =
     compareResult.startDate && compareResult.endDate
       ? compareResult
-      : getCompareDate('prev', filters.startDate, filters.endDate);
+      : getCompareDate('prev', filters.startDate, filters.endDate, now, filters.timezone);
 
-  const comparison = await getWebsiteStats(websiteId, {
-    ...filters,
-    startDate,
-    endDate,
-  });
+  const comparison =
+    endDate < startDate
+      ? { pageviews: 0, visitors: 0, visits: 0, bounces: 0, totaltime: 0 }
+      : await getWebsiteStats(websiteId, {
+          ...filters,
+          startDate,
+          endDate,
+        });
 
   return json({ ...data, comparison });
 }

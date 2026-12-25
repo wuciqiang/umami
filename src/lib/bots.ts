@@ -9,6 +9,12 @@ export const BOT_SCREENS = [
   '1366x1366',
 ] as const;
 
+/**
+ * Legitimate large-tablet portrait CSS viewport sizes (e.g. iPad Pro 12.9" / 13" M4)
+ * that fall inside the near-square desktop headless heuristic and must never be dropped.
+ */
+export const LEGITIMATE_TABLET_SCREENS = ['1024x1366', '1032x1376', '1112x1482'] as const;
+
 export const PASSIVE_EVENTS = ['page_scroll_depth', 'web_vitals'] as const;
 
 export const IGNORED_REFERRER_DOMAINS = [
@@ -48,12 +54,25 @@ export function isAutomatedClient(userAgent?: string | null, screen?: string | n
 /**
  * Returns true if the screen resolution matches known residential-proxy scraper
  * or randomized near-square headless viewport fingerprints.
+ * Exempts real iOS/iPadOS tablets and known large-iPad portrait resolutions.
  */
-export function isSuspectBotScreen(screen?: string | null): boolean {
+export function isSuspectBotScreen(
+  screen?: string | null,
+  os?: string | null,
+  device?: string | null,
+): boolean {
   if (!screen) return false;
   const trimmed = screen.trim();
   if ((BOT_SCREENS as readonly string[]).includes(trimmed)) {
     return true;
+  }
+  if ((LEGITIMATE_TABLET_SCREENS as readonly string[]).includes(trimmed)) {
+    return false;
+  }
+  const normalizedOs = (os || '').trim().toLowerCase();
+  const normalizedDevice = (device || '').trim().toLowerCase();
+  if (normalizedOs === 'ios' || normalizedOs === 'ipados' || normalizedDevice === 'tablet') {
+    return false;
   }
   const match = /^(\d{3,4})x(\d{3,4})$/.exec(trimmed);
   if (!match) return false;
@@ -64,21 +83,26 @@ export function isSuspectBotScreen(screen?: string | null): boolean {
 
 /**
  * Postgres SQL predicate that excludes sessions matching known proxy scraper
- * screen signatures and randomized near-square headless screens.
+ * screen signatures and randomized near-square headless screens, while exempting
+ * legitimate iOS/iPadOS tablets and large iPad portrait viewports.
  */
 export function getExcludeBotsPostgresClause(alias = 'session'): string {
   const inList = BOT_SCREENS.map(s => `'${s}'`).join(', ');
+  const tabletScreens = LEGITIMATE_TABLET_SCREENS.map(s => `'${s}'`).join(', ');
   const col = `${alias}.screen`;
 
-  return `and not (
+  return `and not coalesce((
     coalesce(${col}, '') in (${inList})
     or (
-      ${col} ~ '^[0-9]{3,4}x[0-9]{3,4}$'
-      and split_part(${col}, 'x', 1)::int between 900 and 1500
-      and split_part(${col}, 'x', 2)::int between 1050 and 1650
-      and abs(split_part(${col}, 'x', 1)::int - split_part(${col}, 'x', 2)::int) <= 350
+      coalesce(${col}, '') not in (${tabletScreens})
+      and lower(coalesce(${alias}.os, '')) not in ('ios', 'ipados')
+      and lower(coalesce(${alias}.device, '')) != 'tablet'
+      and coalesce(${col}, '') ~ '^[0-9]{3,4}x[0-9]{3,4}$'
+      and split_part(coalesce(${col}, ''), 'x', 1)::int between 900 and 1500
+      and split_part(coalesce(${col}, ''), 'x', 2)::int between 1050 and 1650
+      and abs(split_part(coalesce(${col}, ''), 'x', 1)::int - split_part(coalesce(${col}, ''), 'x', 2)::int) <= 350
     )
-  )`;
+  ), false)`;
 }
 
 /**
@@ -86,15 +110,19 @@ export function getExcludeBotsPostgresClause(alias = 'session'): string {
  */
 export function getExcludeBotsClickHouseClause(alias = 'website_event'): string {
   const inList = BOT_SCREENS.map(s => `'${s}'`).join(', ');
+  const tabletScreens = LEGITIMATE_TABLET_SCREENS.map(s => `'${s}'`).join(', ');
   const col = `${alias}.screen`;
 
   return `and not (
-    ${col} in (${inList})
+    ifNull(${col}, '') in (${inList})
     or (
-      match(${col}, '^[0-9]{3,4}x[0-9]{3,4}$')
-      and toInt32OrZero(splitByChar('x', ${col})[1]) between 900 and 1500
-      and toInt32OrZero(splitByChar('x', ${col})[2]) between 1050 and 1650
-      and abs(toInt32OrZero(splitByChar('x', ${col})[1]) - toInt32OrZero(splitByChar('x', ${col})[2])) <= 350
+      ifNull(${col}, '') not in (${tabletScreens})
+      and lower(ifNull(${alias}.os, '')) not in ('ios', 'ipados')
+      and lower(ifNull(${alias}.device, '')) != 'tablet'
+      and match(ifNull(${col}, ''), '^[0-9]{3,4}x[0-9]{3,4}$')
+      and toInt32OrZero(splitByChar('x', ifNull(${col}, ''))[1]) between 900 and 1500
+      and toInt32OrZero(splitByChar('x', ifNull(${col}, ''))[2]) between 1050 and 1650
+      and abs(toInt32OrZero(splitByChar('x', ifNull(${col}, ''))[1]) - toInt32OrZero(splitByChar('x', ifNull(${col}, ''))[2])) <= 350
     )
   )`;
 }

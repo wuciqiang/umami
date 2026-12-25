@@ -63,6 +63,7 @@ export function PageviewsChart({
   overlayViews = false,
   compareStartDate,
   compareEndDate,
+  onBarClick,
   ...props
 }: PageviewsChartProps) {
   const { t, labels } = useMessages();
@@ -174,10 +175,7 @@ export function PageviewsChart({
       datasets.push({
         type: 'line',
         label: `${metricMeta.label} (${comparePeriodLabel})`,
-        data:
-          rawCompare.length === primaryPoints.length
-            ? rawCompare
-            : generateTimeSeries(rawCompare, minDate, maxDate, unit, dateLocale),
+        data: generateTimeSeries(rawCompare, minDate, maxDate, unit, dateLocale),
         borderColor: COMPARE_LINE_COLOR,
         backgroundColor: 'transparent',
         borderWidth: 1.75,
@@ -209,10 +207,8 @@ export function PageviewsChart({
   const barChartData: any = useMemo(() => {
     if (!data) return;
 
-    const resolveComparePoints = (rawCompare: any[] = [], expectedLength: number) =>
-      rawCompare.length === expectedLength
-        ? rawCompare
-        : generateTimeSeries(rawCompare, minDate, maxDate, unit, dateLocale);
+    const resolveComparePoints = (rawCompare: any[] = []) =>
+      generateTimeSeries(rawCompare, minDate, maxDate, unit, dateLocale);
 
     if (activeMetric !== 'visitors' && activeMetric !== 'pageviews') {
       const primaryBarPoints = generateTimeSeries(
@@ -241,10 +237,7 @@ export function PageviewsChart({
                 {
                   type: 'line',
                   label: `${metricMeta.label} (${comparePeriodLabel})`,
-                  data: resolveComparePoints(
-                    metricMeta.getSeries(data.compare),
-                    primaryBarPoints.length,
-                  ),
+                  data: resolveComparePoints(metricMeta.getSeries(data.compare)),
                   borderWidth: 2,
                   backgroundColor: COMPARE_LINE_COLOR,
                   borderColor: COMPARE_LINE_COLOR,
@@ -293,7 +286,7 @@ export function PageviewsChart({
               {
                 type: 'line',
                 label: `${t(labels.views)} (${comparePeriodLabel})`,
-                data: resolveComparePoints(data.compare.pageviews, pageviewBarPoints.length),
+                data: resolveComparePoints(data.compare.pageviews),
                 borderWidth: 2,
                 backgroundColor: '#8601B0',
                 borderColor: '#8601B0',
@@ -302,7 +295,7 @@ export function PageviewsChart({
               {
                 type: 'line',
                 label: `${t(labels.visitors)} (${comparePeriodLabel})`,
-                data: resolveComparePoints(data.compare.sessions, sessionBarPoints.length),
+                data: resolveComparePoints(data.compare.sessions),
                 borderWidth: 2,
                 backgroundColor: '#f15bb5',
                 borderColor: '#f15bb5',
@@ -348,6 +341,7 @@ export function PageviewsChart({
   return (
     <BarChart
       {...props}
+      onBarClick={onBarClick}
       chartData={barChartData}
       unit={unit}
       minDate={minDate}

@@ -1,88 +1,41 @@
-import { startOfHour } from 'date-fns';
 import { isbot } from 'isbot';
-import { z } from 'zod';
 import clickhouse from '@/lib/clickhouse';
+import { inferFallbackReferrerDomain, normalizeAndroidAppReferrer } from '@/lib/attribution';
 import { isAutomatedClient, isIgnoredReferrerDomain } from '@/lib/bots';
+import { type CollectionCache, resolveIdentifiedSession } from '@/lib/collection-session';
 import { CACHE_TOKEN_TYPE, COLLECTION_TYPE, EVENT_TYPE, FIELD_LENGTH } from '@/lib/constants';
-import { getSalt, hash, secret, uuid } from '@/lib/crypto';
+import { hash, secret } from '@/lib/crypto';
 import { getClientInfo, hasBlockedIp } from '@/lib/detect';
 import { truncateString } from '@/lib/format';
 import { createToken, parseToken } from '@/lib/jwt';
 import { fetchWebsite } from '@/lib/load';
 import { parseRequest } from '@/lib/request';
 import { badRequest, forbidden, json, serverError } from '@/lib/response';
-import { anyObjectParam, urlOrPathParam } from '@/lib/schema';
-import { inferFallbackReferrerDomain, normalizeAndroidAppReferrer } from '@/lib/attribution';
 import { safeDecodeURI, safeDecodeURIComponent } from '@/lib/url';
-import { createSession, saveEvent, saveSessionData, saveSessionLink, updateSession } from '@/queries/sql';
-
-interface Cache {
-  websiteId: string;
-  sessionId: string;
-  visitId: string;
-  iat: number;
-  sessionLinkId?: string;
-}
-
-// Reject strings whose first character is a spreadsheet formula trigger to
-// prevent CSV formula injection in analytics exports (defense-in-depth).
-const FORMULA_TRIGGER_RE = /^[=+\-@\t\r]/;
-const safeStringParam = () =>
-  z.string().refine(val => !FORMULA_TRIGGER_RE.test(val), {
-    message: 'Value must not start with =, +, -, @, tab, or carriage return',
-  });
-
-const schema = z.object({
-  type: z.enum(['event', 'identify', 'performance']),
-  payload: z
-    .object({
-      website: z.uuid().optional(),
-      link: z.uuid().optional(),
-      pixel: z.uuid().optional(),
-      data: anyObjectParam.optional(),
-      hostname: z.string().optional(),
-      language: z.string().optional(),
-      referrer: urlOrPathParam.optional(),
-      screen: z.string().optional(),
-      title: z.string().optional(),
-      url: urlOrPathParam.optional(),
-      name: safeStringParam().optional(),
-      tag: safeStringParam().optional(),
-      ip: z.string().optional(),
-      userAgent: z.string().optional(),
-      timestamp: z.coerce.number().int().optional(),
-      id: z.string().optional(),
-      browser: z.string().optional(),
-      os: z.string().optional(),
-      device: z.string().optional(),
-      lcp: z.number().nonnegative().max(60000).optional(),
-      inp: z.number().nonnegative().max(60000).optional(),
-      cls: z.number().nonnegative().max(100).optional(),
-      fcp: z.number().nonnegative().max(60000).optional(),
-      ttfb: z.number().nonnegative().max(60000).optional(),
-    })
-    .refine(
-      data => {
-        const keys = [data.website, data.link, data.pixel];
-        const count = keys.filter(Boolean).length;
-        return count === 1;
-      },
-      {
-        message: 'Exactly one of website, link, or pixel must be provided',
-        path: ['website'],
-      },
-    ),
-});
+import {
+  createSession,
+  saveEvent,
+  saveSessionData,
+  saveSessionLink,
+  tryClaimAnonymousSession,
+  updateSession,
+} from '@/queries/sql';
+import { collectionSchema } from './request-schema';
 
 export async function POST(request: Request) {
   try {
-    const { body, error } = await parseRequest(request, schema, { skipAuth: true });
+    const { body, error } = await parseRequest(request, collectionSchema, { skipAuth: true });
 
     if (error) {
       return error();
     }
 
     const { type, payload } = body;
+
+    if (type === 'error') {
+      const { collectError } = await import('@/lib/errors/collect');
+      return collectError(request, payload);
+    }
 
     const {
       website: websiteId,
@@ -99,6 +52,7 @@ export async function POST(request: Request) {
       tag,
       timestamp,
       id,
+      salt,
       lcp,
       inp,
       cls,
@@ -109,7 +63,7 @@ export async function POST(request: Request) {
     const sourceId = websiteId || pixelId || linkId;
 
     // Cache check
-    let cache: Cache | null = null;
+    let cache: CollectionCache | null = null;
 
     if (websiteId) {
       const cacheHeader = request.headers.get('x-umami-cache');
@@ -117,12 +71,12 @@ export async function POST(request: Request) {
       if (cacheHeader) {
         const result = await parseToken(cacheHeader, secret());
 
-        if (result?.type === CACHE_TOKEN_TYPE) {
+        if (result?.type === CACHE_TOKEN_TYPE && result.websiteId === websiteId) {
           cache = result;
         }
       }
 
-      // Find website
+      // Find website. Account collection blocks are enforced by the cloud gateway.
       if (!cache?.websiteId) {
         const website = await fetchWebsite(websiteId);
 
@@ -147,22 +101,26 @@ export async function POST(request: Request) {
     }
 
     // IP block
-    if (hasBlockedIp(ip)) {
+    if (await hasBlockedIp(ip)) {
       return forbidden();
     }
 
-    const createdAt = timestamp ? new Date(timestamp * 1000) : new Date();
-    const now = Math.floor(Date.now() / 1000);
+    const createdAt = timestamp !== undefined ? new Date(timestamp * 1000) : new Date();
     const distinctId = truncateString(id, FIELD_LENGTH.distinctId);
 
-    const saltRotation = process.env.SALT_ROTATION || 'month';
-    const sessionSalt = getSalt(saltRotation, createdAt);
-    const visitSalt = hash(startOfHour(createdAt).toUTCString());
+    const { sessionId, visitId, iat, sessionDrift } = await resolveIdentifiedSession({
+      websiteId,
+      sourceId,
+      ip,
+      userAgent,
+      distinctId,
+      salt,
+      createdAt,
+      cache,
+      historical: timestamp !== undefined,
+      claimSession: tryClaimAnonymousSession,
+    });
 
-    // Identified users need a separate deterministic session from anonymous users
-    // who happen to share the same IP address and user agent.
-    const sessionId = uuid(sourceId, ip, userAgent, sessionSalt, distinctId ?? '');
-    const sessionDrift = !!websiteId && !!cache?.sessionId && cache.sessionId !== sessionId;
     const shouldEnsureSession = !clickhouse.enabled && sessionDrift;
 
     // Create a session if not found
@@ -181,22 +139,6 @@ export async function POST(request: Request) {
         distinctId,
         createdAt,
       });
-    }
-
-    // Visit info
-    let visitId = cache?.visitId || uuid(sessionId, visitSalt);
-    let iat = cache?.iat || now;
-
-    // A drifted cache session should start a fresh visit on the recomputed session.
-    if (sessionDrift) {
-      visitId = uuid(sessionId, visitSalt);
-      iat = now;
-    }
-
-    // Expire visit after 30 minutes
-    if (!timestamp && now - iat > 1800) {
-      visitId = uuid(sessionId, visitSalt);
-      iat = now;
     }
 
     if (type === COLLECTION_TYPE.event) {
@@ -232,6 +174,8 @@ export async function POST(request: Request) {
         urlPath = urlPath.replace(/(?!^)\/(?=(#.*)?$)/, '');
       }
 
+      let isSelfReferral = false;
+
       if (referrer) {
         // Canonicalize the event domain (lowercase, punycode, no port) so it
         // compares correctly against the parsed referrer hostname
@@ -251,16 +195,16 @@ export async function POST(request: Request) {
         referrerDomain = normalizeAndroidAppReferrer(referrerUrl.hostname.replace(/^www\./, ''));
 
         // Never save the referrer domain for self-referrals or payment/OAuth transit domains
-        const isSelfReferral = referrerDomain === eventDomain;
+        isSelfReferral = referrerDomain === eventDomain;
         const isTransitReferral = isIgnoredReferrerDomain(referrerDomain);
         if (isSelfReferral || isTransitReferral) {
           referrerDomain = undefined;
         }
       }
 
-      // Recover attribution when HTTP Referer is missing (social in-app browsers,
-      // AI assistants, or stripped referrers carrying utm_source / click IDs).
-      if (!referrer) {
+      // Recover attribution when HTTP Referer is missing or stripped by payment/OAuth
+      // transit hops (social in-app browsers, AI assistants, utm_source, click IDs).
+      if (!referrerDomain && !isSelfReferral) {
         referrerDomain = inferFallbackReferrerDomain({
           utmSource,
           userAgent,

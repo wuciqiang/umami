@@ -1,5 +1,5 @@
 import { LoadingPanel } from '@/components/common/LoadingPanel';
-import { useDateRange, useMessages } from '@/components/hooks';
+import { useDateRange, useMessages, useTimezone } from '@/components/hooks';
 import { useWebsiteStatsQuery } from '@/components/hooks/queries/useWebsiteStatsQuery';
 import { MetricCard } from '@/components/metrics/MetricCard';
 import { MetricsBar } from '@/components/metrics/MetricsBar';
@@ -11,6 +11,16 @@ export type WebsiteMetricKey =
   | 'pageviews'
   | 'bounceRate'
   | 'visitDuration';
+
+interface WebsiteMetric {
+  key: WebsiteMetricKey;
+  label: string;
+  value: number;
+  prev?: number;
+  change: number;
+  formatValue: (n: any) => string;
+  reverseColors?: boolean;
+}
 
 export function WebsiteMetricsBar({
   websiteId,
@@ -24,7 +34,8 @@ export function WebsiteMetricsBar({
   activeMetric?: WebsiteMetricKey;
   onMetricSelect?: (metric: WebsiteMetricKey) => void;
 }) {
-  const { isAllTime, dateCompare } = useDateRange();
+  const { timezone } = useTimezone();
+  const { isAllTime, dateCompare, hasComparison } = useDateRange({ timezone });
   const { t, labels, getErrorMessage } = useMessages();
   const { data, isLoading, isFetching, error } = useWebsiteStatsQuery({
     websiteId,
@@ -33,15 +44,7 @@ export function WebsiteMetricsBar({
 
   const { pageviews, visitors, visits, bounces, totaltime, comparison } = data || {};
 
-  const metrics: Array<{
-    key: WebsiteMetricKey;
-    value: number;
-    prev?: number;
-    label: string;
-    change: number;
-    formatValue: (n: any) => string;
-    reverseColors?: boolean;
-  }> | null = data
+  const metrics: WebsiteMetric[] | null = data
     ? [
         {
           key: 'visitors',
@@ -112,7 +115,7 @@ export function WebsiteMetricsBar({
               change={change}
               formatValue={formatValue}
               reverseColors={reverseColors}
-              showChange={!isAllTime}
+              showChange={!isAllTime && hasComparison}
               active={activeMetric === key}
               onClick={onMetricSelect ? () => onMetricSelect(key) : undefined}
             />

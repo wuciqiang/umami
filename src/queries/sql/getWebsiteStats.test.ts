@@ -72,14 +72,15 @@ describe('getWebsiteStats default bounce path', () => {
     expect(query).not.toContain('left join (');
   });
 
-  test('clickhouse uses the hourly aggregate view without the extra join', async () => {
+  test('clickhouse uses raw website_event in a single pass without an extra join', async () => {
     const { getWebsiteStats, clickhouseRawQuery } = await loadModule({ mode: 'clickhouse' });
 
     await getWebsiteStats('website-1', {});
 
     const [query] = clickhouseRawQuery.mock.calls[0];
 
-    expect(query).toContain('from website_event_stats_hourly "website_event"');
+    expect(query).toContain('from website_event');
+    expect(query).not.toContain('website_event_stats_hourly');
     expect(query).toContain('sumIf(1, t.c = 1 and t.has_custom_event = 0) as "bounces"');
     expect(query).toContain('has_custom_event');
     expect(query).not.toContain('left join (');
@@ -87,28 +88,103 @@ describe('getWebsiteStats default bounce path', () => {
 });
 
 describe('getWebsiteStats filtered bounce path', () => {
-  test('postgres switches to the visit-events join when event filters are present', async () => {
+  // The custom-event flag is computed in the same filtered scan as pageviews, so with an
+  // event filter (e.g. a URL) only custom events matching that filter can prevent a bounce.
+  test('postgres reads custom events in the same filtered scan instead of a second join', async () => {
     const { getWebsiteStats, prismaRawQuery } = await loadModule({ mode: 'prisma' });
 
     await getWebsiteStats('website-1', { path: '/pricing' } as any);
 
     const [query] = prismaRawQuery.mock.calls[0];
 
-    expect(query).toContain('left join (');
-    expect(query).toContain('coalesce(e.has_custom_event, 0) = 0');
-    expect(query).toContain('event_type = 2');
+    expect(query).not.toContain('left join (');
+    expect(query.match(/from website_event\b/g)).toHaveLength(1);
+    expect(query).toContain('t.c = 1 and t.has_custom_event = 0');
+    expect(query.indexOf(parseFiltersResult.filterQuery)).toBeLessThan(
+      query.indexOf(
+        'having sum(case when website_event.event_type NOT IN (2, 5) then 1 else 0 end) > 0',
+      ),
+    );
   });
 
-  test('clickhouse switches to the raw-event join when event filters are present', async () => {
+  test('clickhouse reads custom events in the same filtered scan instead of a second join', async () => {
     const { getWebsiteStats, clickhouseRawQuery } = await loadModule({ mode: 'clickhouse' });
 
     await getWebsiteStats('website-1', { path: '/pricing' } as any);
 
     const [query] = clickhouseRawQuery.mock.calls[0];
 
-    expect(query).toContain('from website_event');
-    expect(query).toContain('left join (');
-    expect(query).toContain('ifNull(e.has_custom_event, 0) = 0');
+    expect(query).not.toContain('website_event_stats_hourly');
+    expect(query).not.toContain('left join (');
+    expect(query.match(/from website_event\b/g)).toHaveLength(1);
+    expect(query).toContain('sumIf(1, t.c = 1 and t.has_custom_event = 0) as "bounces"');
+    expect(query).toContain(
+      "max(if(event_type = 2 and event_name not in ('page_scroll_depth', 'web_vitals'), 1, 0)) has_custom_event",
+    );
+  });
+});
+
+// Issue #3518: visit duration spans every event in the visit except performance, so a
+// one-page visit with a custom event later on has a duration > 0 and is not a bounce.
+// Visits with only custom events (no pageviews) are still not counted as visits.
+describe('getWebsiteStats visit duration and visit eligibility', () => {
+  test('postgres takes duration from pageviews and non-passive custom events while excluding performance and passive telemetry', async () => {
+    for (const filters of [{}, { path: '/pricing' }]) {
+      const { getWebsiteStats, prismaRawQuery } = await loadModule({ mode: 'prisma' });
+
+      await getWebsiteStats('website-1', filters as any);
+
+      const [query] = prismaRawQuery.mock.calls[0];
+
+      expect(query).toContain('and website_event.event_type != 5');
+      expect(query).toContain(
+        `min(case when website_event.event_type NOT IN (2, 5) or (website_event.event_type = 2 and coalesce(website_event.event_name, '') not in ('page_scroll_depth', 'web_vitals')) then website_event.created_at end) as "min_time"`,
+      );
+      expect(query).toContain(
+        `max(case when website_event.event_type NOT IN (2, 5) or (website_event.event_type = 2 and coalesce(website_event.event_name, '') not in ('page_scroll_depth', 'web_vitals')) then website_event.created_at end) as "max_time"`,
+      );
+    }
+  });
+
+  test('postgres excludes visits without pageviews and counts only pageviews as views', async () => {
+    const { getWebsiteStats, prismaRawQuery } = await loadModule({ mode: 'prisma' });
+
+    await getWebsiteStats('website-1', { path: '/pricing' } as any);
+
+    const [query] = prismaRawQuery.mock.calls[0];
+
+    expect(query).toContain(
+      'sum(case when website_event.event_type NOT IN (2, 5) then 1 else 0 end) as "c"',
+    );
+    expect(query).toContain(
+      'having sum(case when website_event.event_type NOT IN (2, 5) then 1 else 0 end) > 0',
+    );
+  });
+
+  test('clickhouse takes duration from pageviews and non-passive custom events on raw website_event for both default and filtered queries', async () => {
+    for (const filters of [{}, { path: '/pricing' }]) {
+      const mod = await loadModule({ mode: 'clickhouse' });
+      await mod.getWebsiteStats('website-1', filters as any);
+      const [query] = mod.clickhouseRawQuery.mock.calls[0];
+
+      expect(query).toContain('from website_event');
+      expect(query).not.toContain('website_event_stats_hourly');
+      expect(query).toContain('and event_type != 5');
+      expect(query).toContain("event_name not in ('page_scroll_depth', 'web_vitals')");
+      expect(query).toContain('minIf(created_at,');
+      expect(query).toContain('maxIf(created_at,');
+    }
+  });
+
+  test('clickhouse excludes visits without pageviews on both paths', async () => {
+    for (const filters of [{}, { path: '/pricing' }]) {
+      const mod = await loadModule({ mode: 'clickhouse' });
+      await mod.getWebsiteStats('website-1', filters as any);
+      const [query] = mod.clickhouseRawQuery.mock.calls[0];
+
+      expect(query).toContain('sumIf(1, event_type NOT IN (2, 5)) c');
+      expect(query).toContain('having c > 0');
+    }
   });
 });
 

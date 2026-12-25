@@ -1,11 +1,9 @@
-import clickhouse from '@/lib/clickhouse';
 import { getPassiveEventsSqlList } from '@/lib/bots';
+import clickhouse from '@/lib/clickhouse';
 import { EVENT_TYPE } from '@/lib/constants';
 import { CLICKHOUSE, PRISMA, runQuery } from '@/lib/db';
 import prisma from '@/lib/prisma';
 import type { QueryFilters } from '@/lib/types';
-import { getPageviewStats } from './getPageviewStats';
-import { getSessionStats } from '../sessions/getSessionStats';
 
 const FUNCTION_NAME = 'getWebsiteTimeSeries';
 
@@ -35,65 +33,7 @@ interface RawBucketRow {
   totaltime: number | string;
 }
 
-export async function getWebsiteTimeSeries(
-  ...args: [websiteId: string, filters: QueryFilters]
-): Promise<WebsiteTimeSeries> {
-  return runQuery({
-    [PRISMA]: () => relationalQuery(...args),
-    [CLICKHOUSE]: () => clickhouseQuery(...args),
-  });
-}
-
-async function relationalQuery(
-  websiteId: string,
-  filters: QueryFilters,
-): Promise<WebsiteTimeSeries> {
-  const { timezone = 'utc', unit = 'day', excludeBounce } = filters;
-  const { getDateSQL, getTimestampDiffSQL, parseFilters, rawQuery } = prisma;
-  const { filterQuery, cohortQuery, excludeBounceQuery, joinSessionQuery, queryParams } =
-    parseFilters({
-      ...filters,
-      websiteId,
-    });
-
-  const passiveList = getPassiveEventsSqlList();
-
-  const rows: RawBucketRow[] = await rawQuery(
-    `
-    select
-      t.x,
-      cast(coalesce(sum(t.c), 0) as bigint) as "pageviews",
-      count(distinct t.session_id) as "visitors",
-      count(distinct t.visit_id) as "visits",
-      ${excludeBounce ? '0' : 'coalesce(sum(case when t.c = 1 and t.has_custom_event = 0 then 1 else 0 end), 0)'} as "bounces",
-      cast(coalesce(sum(${getTimestampDiffSQL('t.min_time', 't.max_time')}), 0) as bigint) as "totaltime"
-    from (
-      select
-        ${getDateSQL('website_event.created_at', unit, timezone)} as "x",
-        website_event.session_id,
-        website_event.visit_id,
-        sum(case when website_event.event_type NOT IN (2, 5) then 1 else 0 end) as "c",
-        min(case when website_event.event_type NOT IN (2, 5) then website_event.created_at end) as "min_time",
-        max(case when website_event.event_type NOT IN (2, 5) then website_event.created_at end) as "max_time",
-        max(case when website_event.event_type = ${EVENT_TYPE.customEvent} and coalesce(website_event.event_name, '') not in (${passiveList}) then 1 else 0 end) as "has_custom_event"
-      from website_event
-      ${cohortQuery}
-      ${excludeBounceQuery}
-      ${joinSessionQuery}
-      where website_event.website_id = {{websiteId::uuid}}
-        and website_event.created_at between {{startDate}} and {{endDate}}
-        and website_event.event_type != ${EVENT_TYPE.performance}
-        ${filterQuery}
-      group by 1, 2, 3
-      having sum(case when website_event.event_type NOT IN (2, 5) then 1 else 0 end) > 0
-    ) as t
-    group by t.x
-    order by t.x
-    `,
-    queryParams,
-    FUNCTION_NAME,
-  );
-
+function formatTimeSeriesRows(rows: RawBucketRow[] = []): WebsiteTimeSeries {
   const pageviews: TimeSeriesPoint[] = [];
   const visitors: TimeSeriesPoint[] = [];
   const visits: TimeSeriesPoint[] = [];
@@ -127,24 +67,174 @@ async function relationalQuery(
   };
 }
 
+/**
+ * Returns all 5 headline metrics as aligned time series in a single DB query:
+ * visitors, visits, pageviews, bounceRate (%), and visitDuration (seconds),
+ * while preserving the legacy `pageviews` and `sessions` top-level fields.
+ *
+ * Visit-level metrics (visits, bounces, visitDuration) are aggregated across
+ * the whole visit first and attributed to the visit's first pageview bucket so
+ * active custom events firing in a later bucket are never dropped.
+ */
+export async function getWebsiteTimeSeries(
+  ...args: [websiteId: string, filters: QueryFilters]
+): Promise<WebsiteTimeSeries> {
+  return runQuery({
+    [PRISMA]: () => relationalQuery(...args),
+    [CLICKHOUSE]: () => clickhouseQuery(...args),
+  });
+}
+
+async function relationalQuery(
+  websiteId: string,
+  filters: QueryFilters,
+): Promise<WebsiteTimeSeries> {
+  const { timezone = 'utc', unit = 'day', excludeBounce } = filters;
+  const { getDateSQL, getTimestampDiffSQL, parseFilters, rawQuery } = prisma;
+  const { filterQuery, cohortQuery, excludeBounceQuery, joinSessionQuery, queryParams } =
+    parseFilters({
+      ...filters,
+      websiteId,
+    });
+
+  const passiveList = getPassiveEventsSqlList();
+
+  const rows: RawBucketRow[] = await rawQuery(
+    `
+    with visit_events as (
+      select
+        website_event.session_id,
+        website_event.visit_id,
+        website_event.event_type,
+        website_event.event_name,
+        website_event.created_at
+      from website_event
+      ${cohortQuery}
+      ${excludeBounceQuery}
+      ${joinSessionQuery}
+      where website_event.website_id = {{websiteId::uuid}}
+        and website_event.created_at between {{startDate}} and {{endDate}}
+        and website_event.event_type != ${EVENT_TYPE.performance}
+        ${filterQuery}
+    ),
+    visit_summary as (
+      select
+        session_id,
+        visit_id,
+        ${getDateSQL('min(case when event_type NOT IN (2, 5) then created_at end)', unit, timezone)} as "entry_x",
+        sum(case when event_type NOT IN (2, 5) then 1 else 0 end) as "c",
+        min(case when event_type NOT IN (2, 5) or (event_type = ${EVENT_TYPE.customEvent} and coalesce(event_name, '') not in (${passiveList})) then created_at end) as "min_time",
+        max(case when event_type NOT IN (2, 5) or (event_type = ${EVENT_TYPE.customEvent} and coalesce(event_name, '') not in (${passiveList})) then created_at end) as "max_time",
+        max(case when event_type = ${EVENT_TYPE.customEvent} and coalesce(event_name, '') not in (${passiveList}) then 1 else 0 end) as "has_custom_event"
+      from visit_events
+      group by 1, 2
+      having sum(case when event_type NOT IN (2, 5) then 1 else 0 end) > 0
+    ),
+    bucket_pv as (
+      select
+        ${getDateSQL('created_at', unit, timezone)} as "x",
+        count(*) as "pageviews",
+        count(distinct session_id) as "visitors"
+      from visit_events
+      where event_type NOT IN (2, 5)
+      group by 1
+    ),
+    bucket_visits as (
+      select
+        entry_x as "x",
+        count(distinct visit_id) as "visits",
+        ${excludeBounce ? '0' : 'coalesce(sum(case when c = 1 and has_custom_event = 0 then 1 else 0 end), 0)'} as "bounces",
+        cast(coalesce(sum(${getTimestampDiffSQL('min_time', 'max_time')}), 0) as bigint) as "totaltime"
+      from visit_summary
+      group by 1
+    )
+    select
+      p.x,
+      cast(coalesce(p.pageviews, 0) as bigint) as "pageviews",
+      cast(coalesce(p.visitors, 0) as bigint) as "visitors",
+      cast(coalesce(v.visits, 0) as bigint) as "visits",
+      cast(coalesce(v.bounces, 0) as bigint) as "bounces",
+      cast(coalesce(v.totaltime, 0) as bigint) as "totaltime"
+    from bucket_pv p
+    left join bucket_visits v on v.x = p.x
+    order by p.x
+    `,
+    queryParams,
+    FUNCTION_NAME,
+  );
+
+  return formatTimeSeriesRows(rows);
+}
+
 async function clickhouseQuery(
   websiteId: string,
   filters: QueryFilters,
 ): Promise<WebsiteTimeSeries> {
-  const [pageviews, sessions] = await Promise.all([
-    getPageviewStats(websiteId, filters),
-    getSessionStats(websiteId, filters),
-  ]);
+  const { timezone = 'utc', unit = 'day', excludeBounce } = filters;
+  const { getDateSQL, parseFilters, rawQuery } = clickhouse;
+  const { filterQuery, cohortQuery, excludeBounceQuery, queryParams } = parseFilters({
+    ...filters,
+    websiteId,
+  });
 
-  return {
-    pageviews,
-    sessions,
-    series: {
-      visitors: sessions,
-      visits: sessions,
-      pageviews,
-      bounceRate: [],
-      visitDuration: [],
-    },
-  };
+  const passiveList = getPassiveEventsSqlList();
+  const activeEventCond = `event_type NOT IN (2, 5) or (event_type = ${EVENT_TYPE.customEvent} and event_name not in (${passiveList}))`;
+
+  const rows: RawBucketRow[] = await rawQuery(
+    `
+    select
+      p.x as x,
+      p.pageviews as pageviews,
+      p.visitors as visitors,
+      ifNull(v.visits, 0) as visits,
+      ifNull(v.bounces, 0) as bounces,
+      ifNull(v.totaltime, 0) as totaltime
+    from (
+      select
+        ${getDateSQL('created_at', unit, timezone)} as x,
+        count(*) as pageviews,
+        uniq(session_id) as visitors
+      from website_event
+      ${cohortQuery}
+      ${excludeBounceQuery}
+      where website_id = {websiteId:UUID}
+        and created_at between {startDate:DateTime64} and {endDate:DateTime64}
+        and event_type NOT IN (2, 5)
+        ${filterQuery}
+      group by x
+    ) as p
+    left join (
+      select
+        s.entry_x as x,
+        uniq(s.visit_id) as visits,
+        ${excludeBounce ? '0' : 'sumIf(1, s.c = 1 and s.has_custom_event = 0)'} as bounces,
+        sum(s.max_time - s.min_time) as totaltime
+      from (
+        select
+          session_id,
+          visit_id,
+          ${getDateSQL('minIf(created_at, event_type NOT IN (2, 5))', unit, timezone)} as entry_x,
+          sumIf(1, event_type NOT IN (2, 5)) as c,
+          minIf(created_at, ${activeEventCond}) as min_time,
+          maxIf(created_at, ${activeEventCond}) as max_time,
+          max(if(event_type = ${EVENT_TYPE.customEvent} and event_name not in (${passiveList}), 1, 0)) as has_custom_event
+        from website_event
+        ${cohortQuery}
+        ${excludeBounceQuery}
+        where website_id = {websiteId:UUID}
+          and created_at between {startDate:DateTime64} and {endDate:DateTime64}
+          and event_type != ${EVENT_TYPE.performance}
+          ${filterQuery}
+        group by session_id, visit_id
+        having c > 0
+      ) as s
+      group by s.entry_x
+    ) as v on v.x = p.x
+    order by p.x
+    `,
+    queryParams,
+    FUNCTION_NAME,
+  );
+
+  return formatTimeSeriesRows(rows);
 }

@@ -19,7 +19,7 @@ export function ChartTooltip({
   items?: ChartTooltipItem[];
 }) {
   return (
-    <FloatingTooltip>
+    <FloatingTooltip style={{ backgroundColor: 'transparent', padding: 0 }}>
       <Column
         gap="2"
         padding="3"

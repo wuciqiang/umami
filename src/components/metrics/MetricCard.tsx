@@ -2,9 +2,12 @@ import { Button, Column, Icon, Row, Text, Tooltip, TooltipTrigger } from '@umami
 import { useSpring, useTransform } from 'motion/react';
 import { type KeyboardEvent, type ReactNode, useEffect } from 'react';
 import { AnimatedDiv } from '@/components/common/AnimatedDiv';
+import { useReducedMotion } from '@/components/hooks/useReducedMotion';
 import { Info } from '@/components/icons';
 import { ChangeLabel } from '@/components/metrics/ChangeLabel';
+import { useMetricsBarJoined } from '@/components/metrics/MetricsBar';
 import { formatNumber } from '@/lib/format';
+import styles from './MetricCard.module.css';
 
 export interface MetricCardProps {
   value: number;
@@ -16,8 +19,14 @@ export interface MetricCardProps {
   formatValue?: (n: any) => string;
   showLabel?: boolean;
   showChange?: boolean;
+  /** Draw the card's own border and background. Defaults to off inside a joined `MetricsBar`, which provides them. */
+  bordered?: boolean;
+  /** Content shown under the value, such as a rating badge. */
+  footer?: ReactNode;
+  /** Makes the card selectable, e.g. to choose which metric a chart shows. */
   active?: boolean;
   onClick?: () => void;
+  selected?: boolean;
 }
 
 export const MetricCard = ({
@@ -30,8 +39,14 @@ export const MetricCard = ({
   showLabel = true,
   showChange = false,
   active = false,
+  bordered: borderedProp,
+  footer,
   onClick,
+  selected = false,
 }: MetricCardProps) => {
+  const joined = useMetricsBarJoined();
+  const bordered = borderedProp ?? !joined;
+  const reducedMotion = useReducedMotion();
   const diff = value - change;
   const pct = diff !== 0 ? ((value - diff) / diff) * 100 : value !== 0 ? 100 : 0;
   const x = Number(value) || 0;
@@ -42,14 +57,17 @@ export const MetricCard = ({
   const pctText = useTransform(pctSpring, n => `${Math.abs(~~n)}%`);
 
   useEffect(() => {
-    xSpring.set(x);
-  }, [x, xSpring]);
+    if (reducedMotion) xSpring.jump(x);
+    else xSpring.set(x);
+  }, [x, xSpring, reducedMotion]);
 
   useEffect(() => {
-    pctSpring.set(p);
-  }, [p, pctSpring]);
+    if (reducedMotion) pctSpring.jump(p);
+    else pctSpring.set(p);
+  }, [p, pctSpring, reducedMotion]);
 
   const interactive = typeof onClick === 'function';
+  const isSelected = Boolean(active || selected);
 
   const handleKeyDown = (e: KeyboardEvent) => {
     if (!interactive) return;
@@ -61,29 +79,36 @@ export const MetricCard = ({
 
   return (
     <Column
+      className={
+        interactive
+          ? [styles.clickable, bordered && styles.bordered, isSelected && styles.selected]
+              .filter(Boolean)
+              .join(' ')
+          : undefined
+      }
+      role={interactive ? 'button' : undefined}
+      tabIndex={interactive ? 0 : undefined}
+      aria-pressed={interactive ? isSelected : undefined}
+      onClick={interactive ? onClick : undefined}
+      onKeyDown={interactive ? handleKeyDown : undefined}
       justifyContent="center"
       paddingX="6"
       paddingY="4"
-      borderRadius
-      backgroundColor="surface"
-      border
-      gap="3"
-      role={interactive ? 'button' : undefined}
-      tabIndex={interactive ? 0 : undefined}
-      aria-pressed={interactive ? active : undefined}
-      onClick={interactive ? onClick : undefined}
-      onKeyDown={interactive ? handleKeyDown : undefined}
+      borderRadius={bordered ? true : undefined}
+      backgroundColor={bordered ? 'surface' : undefined}
+      border={bordered ? true : undefined}
+      gap="2"
       style={{
         position: 'relative',
         overflow: 'hidden',
         cursor: interactive ? 'pointer' : undefined,
-        borderColor: active ? 'rgba(38, 128, 235, 0.55)' : undefined,
-        backgroundColor: active ? 'rgba(38, 128, 235, 0.045)' : undefined,
+        borderColor: isSelected && bordered ? 'rgba(38, 128, 235, 0.55)' : undefined,
+        backgroundColor: isSelected ? 'rgba(38, 128, 235, 0.045)' : undefined,
         transition: 'border-color 150ms ease, background-color 150ms ease',
         userSelect: interactive ? 'none' : undefined,
       }}
     >
-      {interactive && active && (
+      {interactive && isSelected && (
         <span
           aria-hidden="true"
           style={{
@@ -97,26 +122,28 @@ export const MetricCard = ({
         />
       )}
       {showLabel && (
-        <Row justifyContent="space-between" alignItems="flex-start">
+        <Row justifyContent="space-between" alignItems="center">
           <Text
             weight="bold"
             wrap="nowrap"
             style={{
-              color: active ? '#2680eb' : undefined,
+              color: isSelected ? '#2680eb' : undefined,
               transition: 'color 150ms ease',
             }}
           >
             {label}
           </Text>
           {tooltip && (
-            <TooltipTrigger delay={0}>
-              <Button size="sm" variant="quiet" onClick={e => e.stopPropagation()}>
-                <Icon size="sm">
-                  <Info />
-                </Icon>
-              </Button>
-              <Tooltip placement="top">{tooltip}</Tooltip>
-            </TooltipTrigger>
+            <span className={styles.tooltip}>
+              <TooltipTrigger delay={0}>
+                <Button size="sm" variant="quiet" onClick={e => e.stopPropagation()}>
+                  <Icon size="sm">
+                    <Info />
+                  </Icon>
+                </Button>
+                <Tooltip placement="top">{tooltip}</Tooltip>
+              </TooltipTrigger>
+            </span>
           )}
         </Row>
       )}
@@ -126,13 +153,18 @@ export const MetricCard = ({
         wrap="nowrap"
         style={{ fontVariantNumeric: 'tabular-nums' }}
       >
-        <AnimatedDiv title={value?.toString()}>{valueText}</AnimatedDiv>
+        <AnimatedDiv title={value?.toString()}>
+          {reducedMotion ? formatValue(x) : valueText}
+        </AnimatedDiv>
       </Text>
       {showChange && (
         <ChangeLabel value={change} title={formatValue(change)} reverseColors={reverseColors}>
-          <AnimatedDiv style={{ fontVariantNumeric: 'tabular-nums' }}>{pctText}</AnimatedDiv>
+          <AnimatedDiv style={{ fontVariantNumeric: 'tabular-nums' }}>
+            {reducedMotion ? `${Math.abs(~~p)}%` : pctText}
+          </AnimatedDiv>
         </ChangeLabel>
       )}
+      {footer}
     </Column>
   );
 };

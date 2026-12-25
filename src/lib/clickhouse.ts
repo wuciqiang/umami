@@ -2,7 +2,7 @@ import { type ClickHouseClient, createClient } from '@clickhouse/client';
 import { formatInTimeZone } from 'date-fns-tz';
 import debug from 'debug';
 import { CLICKHOUSE } from '@/lib/db';
-import { getExcludeBotsClickHouseClause } from './bots';
+import { getExcludeBotsClickHouseClause, getPassiveEventsSqlList } from './bots';
 import { DATA_TYPE, DEFAULT_PAGE_SIZE, FILTER_COLUMNS, OPERATORS } from './constants';
 import { filtersObjectToArray } from './params';
 import type { Operator, PropertyFilter, QueryFilters, QueryOptions } from './types';
@@ -210,15 +210,15 @@ function getExcludeBounceQuery(filters: Record<string, any>) {
 
   return `join
     (select session_id as exclude_session_id, visit_id as exclude_visit_id
-    from website_event_stats_hourly
+    from website_event
     where website_id = {websiteId:UUID}
       and created_at between {startDate:DateTime64} and {endDate:DateTime64}
       and event_type != 5
     group by session_id, visit_id
-    having sum(views) > 1
+    having sumIf(1, event_type NOT IN (2, 5)) > 1
       or (
-        sum(views) = 1
-        and sumIf(length(event_name), event_type = 2) > 0
+        sumIf(1, event_type NOT IN (2, 5)) = 1
+        and sumIf(1, event_type = 2 and event_name not in (${getPassiveEventsSqlList()})) > 0
       )
     ) excludeBounce
     on excludeBounce.exclude_session_id = website_event.session_id

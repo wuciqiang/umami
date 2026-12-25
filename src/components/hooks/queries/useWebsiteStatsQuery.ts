@@ -1,5 +1,9 @@
 import type { UseQueryOptions } from '@tanstack/react-query';
-import { useDateParameters } from '@/components/hooks/useDateParameters';
+import {
+  convertCompareParamToUtc,
+  useDateParameters,
+} from '@/components/hooks/useDateParameters';
+import { useTimezone } from '@/components/hooks/useTimezone';
 import { useApi } from '../useApi';
 import { useFilterParameters } from '../useFilterParameters';
 
@@ -23,12 +27,21 @@ export function useWebsiteStatsQuery(
   options?: UseQueryOptions<WebsiteStatsData, Error, WebsiteStatsData>,
 ) {
   const { get, useQuery } = useApi();
-  const { startAt, endAt } = useDateParameters();
+  const { toUtc } = useTimezone();
+  const { startAt, endAt, timezone } = useDateParameters();
   const filters = useFilterParameters();
+  const apiCompare = convertCompareParamToUtc(compare, toUtc);
 
   return useQuery<WebsiteStatsData>({
-    queryKey: ['websites:stats', { websiteId, compare, startAt, endAt, ...filters }],
-    queryFn: () => get(`/websites/${websiteId}/stats`, { compare, startAt, endAt, ...filters }),
+    queryKey: ['websites:stats', { websiteId, compare: apiCompare, startAt, endAt, timezone, ...filters }],
+    queryFn: () =>
+      get(`/websites/${websiteId}/stats`, {
+        compare: apiCompare,
+        startAt,
+        endAt,
+        timezone,
+        ...filters,
+      }),
     enabled: !!websiteId,
     ...options,
   });

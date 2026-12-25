@@ -13,7 +13,13 @@ import { endOfDay, isAfter, startOfDay, subDays } from 'date-fns';
 import { type Key, useMemo, useState } from 'react';
 import { ControlledDialog } from '@/components/common/ControlledDialog';
 import { DateDisplay } from '@/components/common/DateDisplay';
-import { useDateRange, useDateRangeQuery, useMessages, useNavigation } from '@/components/hooks';
+import {
+  useDateRange,
+  useDateRangeQuery,
+  useMessages,
+  useNavigation,
+  useTimezone,
+} from '@/components/hooks';
 import { ArrowLeftRight, ChevronRight } from '@/components/icons';
 import { DatePickerForm } from '@/components/metrics/DatePickerForm';
 import { getDateRangeValue, getMaxSelectableDate } from '@/lib/date';
@@ -35,7 +41,10 @@ export function WebsiteDateFilter({
   allowCompare,
   allowCompareToggle,
 }: WebsiteDateFilterProps) {
-  const { dateRange, dateCompare, hasCompare, isAllTime, isCustomRange } = useDateRange();
+  const { timezone, fromUtc } = useTimezone();
+  const { dateRange, dateCompare, hasCompare, isAllTime, isCustomRange } = useDateRange({
+    timezone,
+  });
   const { t, labels } = useMessages();
   const {
     router,
@@ -43,7 +52,8 @@ export function WebsiteDateFilter({
     query: { compare = 'prev', offset = 0 },
   } = useNavigation();
   const [showComparePicker, setShowComparePicker] = useState(false);
-  const disableForward = isAllTime || isAfter(dateRange.endDate, new Date());
+  const zonedNow = fromUtc(new Date());
+  const disableForward = isAllTime || isAfter(dateRange.endDate, zonedNow);
   const showCompare = (allowCompare || (allowCompareToggle && hasCompare)) && !isAllTime;
   const isCustomCompare = typeof compare === 'string' && compare.startsWith('range:');
 
@@ -80,7 +90,7 @@ export function WebsiteDateFilter({
       return;
     }
     if (value === 'yesterday') {
-      const yesterday = subDays(new Date(), 1);
+      const yesterday = subDays(zonedNow, 1);
       router.push(
         updateParams({
           compare: getDateRangeValue(startOfDay(yesterday), endOfDay(yesterday)),
@@ -102,8 +112,11 @@ export function WebsiteDateFilter({
       : dateRange.value;
   }, [dateRange, offset]);
 
-  const comparePickerStart = dateCompare?.startDate || startOfDay(subDays(new Date(), 1));
-  const comparePickerEnd = dateCompare?.endDate || endOfDay(subDays(new Date(), 1));
+  const comparePickerStart = dateCompare?.startDate || startOfDay(subDays(zonedNow, 1));
+  const comparePickerEnd =
+    dateCompare?.endDate && dateCompare.endDate >= comparePickerStart
+      ? dateCompare.endDate
+      : endOfDay(subDays(zonedNow, 1));
 
   return (
     <Row wrap="wrap" gap alignItems="center">
