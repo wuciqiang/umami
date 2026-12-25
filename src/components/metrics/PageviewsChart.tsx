@@ -3,12 +3,12 @@ import { useCallback, useMemo } from 'react';
 import type { WebsiteMetricKey } from '@/app/(main)/websites/[websiteId]/WebsiteMetricsBar';
 import { BarChart, type BarChartProps } from '@/components/charts/BarChart';
 import { LineAreaChart } from '@/components/charts/LineAreaChart';
-import { useLocale, useMessages } from '@/components/hooks';
+import { useLocale, useMessages, useTimezone } from '@/components/hooks';
 import type { WebsiteMetricSeries } from '@/components/hooks/queries/useWebsitePageviewsQuery';
 import { isSameDay } from 'date-fns';
 import { renderDateLabels } from '@/lib/charts';
 import { getThemeColors } from '@/lib/colors';
-import { formatDate, generateTimeSeries } from '@/lib/date';
+import { DATE_FUNCTIONS, formatDate, generateTimeSeries, parseBackendDate } from '@/lib/date';
 import { formatLongNumber, formatShortTime } from '@/lib/format';
 
 export type ChartVariant = 'line' | 'bar';
@@ -53,6 +53,34 @@ function createAreaGradient(hexColor: string, topAlpha = 0.2) {
   };
 }
 
+/**
+ * For line charts, missing buckets in the past/current period represent zero traffic
+ * and must be zero-filled so the line stays continuous and isolated active buckets
+ * do not vanish. Future buckets (after the current bucket in report timezone) remain
+ * null so the line stops cleanly at "now".
+ */
+export function fillElapsedLineNulls<T extends { x: string; y: number | null; d?: string }>(
+  points: T[],
+  unit: string,
+  nowInReportTz: Date,
+): T[] {
+  const unitStart = DATE_FUNCTIONS[unit]?.start;
+  const cutoffMs = unitStart ? unitStart(nowInReportTz).getTime() : nowInReportTz.getTime();
+
+  return points.map(point => {
+    if (point.y !== null && point.y !== undefined) {
+      return point;
+    }
+
+    const parsed = parseBackendDate(point.x);
+    if (Number.isNaN(parsed.getTime()) || parsed.getTime() > cutoffMs) {
+      return point;
+    }
+
+    return { ...point, y: 0 };
+  });
+}
+
 export function PageviewsChart({
   data,
   unit,
@@ -69,6 +97,7 @@ export function PageviewsChart({
   const { t, labels } = useMessages();
   const { theme } = useTheme();
   const { locale, dateLocale } = useLocale();
+  const { fromUtc } = useTimezone();
   const { colors } = useMemo(() => getThemeColors(theme), [theme]);
 
   const comparePeriodLabel = useMemo(() => {
@@ -129,12 +158,11 @@ export function PageviewsChart({
   const lineChartData: any = useMemo(() => {
     if (!data) return;
 
-    const primaryPoints = generateTimeSeries(
-      metricMeta.getSeries(data),
-      minDate,
-      maxDate,
+    const nowInReportTz = fromUtc(new Date());
+    const primaryPoints = fillElapsedLineNulls(
+      generateTimeSeries(metricMeta.getSeries(data), minDate, maxDate, unit, dateLocale),
       unit,
-      dateLocale,
+      nowInReportTz,
     );
 
     const datasets: any[] = [
@@ -154,12 +182,16 @@ export function PageviewsChart({
       datasets.push({
         type: 'line',
         label: t(labels.views),
-        data: generateTimeSeries(
-          data.series?.pageviews || data.pageviews || [],
-          minDate,
-          maxDate,
+        data: fillElapsedLineNulls(
+          generateTimeSeries(
+            data.series?.pageviews || data.pageviews || [],
+            minDate,
+            maxDate,
+            unit,
+            dateLocale,
+          ),
           unit,
-          dateLocale,
+          nowInReportTz,
         ),
         borderColor: SECONDARY_LINE_COLOR,
         backgroundColor: 'transparent',
@@ -194,6 +226,7 @@ export function PageviewsChart({
     comparePeriodLabel,
     data,
     dateLocale,
+    fromUtc,
     labels,
     maxDate,
     metricMeta,

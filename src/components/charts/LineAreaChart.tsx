@@ -88,11 +88,23 @@ function LineAreaChartComponent({
       elements: {
         line: {
           tension: 0.28,
+          cubicInterpolationMode: 'monotone',
           borderCapStyle: 'round',
           borderJoinStyle: 'round',
         },
         point: {
-          radius: 0,
+          radius: (ctx: any) => {
+            const list = ctx?.dataset?.data;
+            const i = ctx?.dataIndex;
+            if (!Array.isArray(list) || typeof i !== 'number') return 0;
+            const cur = list[i]?.y;
+            if (cur === null || cur === undefined) return 0;
+            const prev = list[i - 1]?.y;
+            const next = list[i + 1]?.y;
+            const isolated =
+              (prev === null || prev === undefined) && (next === null || next === undefined);
+            return isolated ? 3.5 : 0;
+          },
           hitRadius: 12,
           hoverRadius: 5,
           hoverBackgroundColor: theme === 'dark' ? '#18181b' : '#ffffff',
